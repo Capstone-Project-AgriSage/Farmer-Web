@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { authApi, type CurrentUserResponse } from '../../api/authApi'
 import { ApiError, describeApiError } from '../../api/client'
+import { useAuth } from '../../context/AuthContext'
+import { STORE } from '../../config/store'
 import AuthLayout from './components/AuthLayout'
 import Spinner from '../../components/ui/Spinner'
 
@@ -10,12 +12,16 @@ const RESEND_SECONDS = 60
 
 /**
  * Confirms the account's phone number with a 6-digit code sent by SMS (backend: POST /api/auth/phone-verification/
- * request and /confirm). Reached right after registering with a phone, or later from the account page. It is never
- * forced: the farmer can skip and keep using the shop.
+ * request and /confirm). Since 2026-11-30 it is required: RootLayout keeps a farmer with an unconfirmed phone here, so
+ * there is no "later" link, only signing out. Once confirmed, "Tiếp tục" goes back to the page the farmer wanted.
  */
 export default function VerifyPhonePage() {
   useDocumentTitle('Xác minh số điện thoại')
   const navigate = useNavigate()
+  const location = useLocation()
+  const { logout, refreshMe } = useAuth()
+  const from = (location.state as { from?: Location } | null)?.from
+  const continueTo = from && from.pathname !== '/verify-phone' ? `${from.pathname}${from.search}${from.hash}` : '/'
   const [me, setMe] = useState<CurrentUserResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [code, setCode] = useState('')
@@ -39,7 +45,7 @@ export default function VerifyPhonePage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
         setSendError(
-          'Hiện chưa gửi được tin nhắn SMS. Bạn có thể thử lại sau ít phút, hoặc bỏ qua và xác minh sau trong mục Tài khoản.',
+          `Hiện chưa gửi được tin nhắn SMS. Bạn thử lại sau ít phút, hoặc gọi cửa hàng ${STORE.phone} để được hỗ trợ.`,
         )
       } else if (err instanceof ApiError && err.status === 422) {
         setSendError('Tài khoản chưa có số điện thoại để xác minh.')
@@ -63,7 +69,7 @@ export default function VerifyPhonePage() {
         if (user.phoneVerified) {
           setDone(true)
         } else if (!user.phoneNumber) {
-          navigate('/', { replace: true })
+          navigate(continueTo, { replace: true })
         } else if (!requestedOnce.current) {
           requestedOnce.current = true // React StrictMode mounts twice in development
           void send(user.phoneNumber)
@@ -98,6 +104,8 @@ export default function VerifyPhonePage() {
     setIsConfirming(true)
     try {
       await authApi.confirmPhone(value)
+      // Opens the rest of the site (RootLayout reads the confirmed phone from the session).
+      await refreshMe()
       setDone(true)
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) {
@@ -141,7 +149,8 @@ export default function VerifyPhonePage() {
             </span>
           </div>
           <Link
-            to="/"
+            to={continueTo}
+            replace
             className="w-full h-11 rounded-full bg-brand-dark text-white hover:bg-brand-green tracking-wide text-sm transition-colors flex items-center justify-center gap-2"
           >
             <span>Tiếp tục</span>
@@ -153,6 +162,9 @@ export default function VerifyPhonePage() {
           <p className="text-sm text-brand-dark/60 leading-relaxed">
             Chúng tôi gửi mã xác minh qua SMS tới <strong className="text-brand-dark">{me?.phoneNumber ?? 'số điện thoại của bạn'}</strong>.
             Nhập mã gồm 6 chữ số để hoàn tất.
+          </p>
+          <p className="text-sm text-brand-dark/60 leading-relaxed" data-testid="verify-required-note">
+            Bạn cần xác minh số điện thoại trước khi dùng AgriSage, để cửa hàng gửi tin giao hàng và nhắc nợ đúng số.
           </p>
 
           {notice && (
@@ -212,9 +224,10 @@ export default function VerifyPhonePage() {
             >
               {isSending ? 'Đang gửi...' : cooldown > 0 ? `Gửi lại mã sau ${cooldown} giây` : 'Gửi lại mã'}
             </button>
-            <Link to="/" className="hover:text-brand-dark hover:underline">
-              Để sau
-            </Link>
+            {/* The page is for signed-in farmers only, so signing out lands on the login page. */}
+            <button type="button" onClick={logout} className="hover:text-brand-dark hover:underline cursor-pointer">
+              Đăng xuất
+            </button>
           </div>
         </form>
       )}

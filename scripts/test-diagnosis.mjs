@@ -423,7 +423,8 @@ try {
     assert.equal(pages.filter((p) => p === '2').length, 1)
     await page.getByRole('button', { name: 'Chưa phân tích được' }).click()
     await page.getByText('1 ca', { exact: true }).waitFor()
-    assert.equal(state.requests.at(-1).query.status, 'FAILED')
+    // The last LIST request: a realtime reconnect (POST /api/realtime/negotiate) may land after it at any moment.
+    assert.equal(state.requests.filter((r) => r.path === '/api/me/diagnosis-cases').at(-1).query.status, 'FAILED')
     await page.getByRole('button', { name: 'Đã huỷ' }).click()
     await page.getByText('Không có ca "Đã huỷ".').waitFor()
     assert.equal(await iconsAreGlyphs(page.locator('main, body').first()), true, 'icons render as glyphs')

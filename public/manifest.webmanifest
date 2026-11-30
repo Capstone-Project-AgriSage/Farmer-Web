@@ -1,0 +1,15 @@
+{
+  "name": "AgriSage - Nông nghiệp số",
+  "short_name": "AgriSage",
+  "description": "Mua vật tư nông nghiệp, sổ nợ và chẩn đoán bệnh cây trồng qua ảnh.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#faf8f5",
+  "theme_color": "#2d3a2e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

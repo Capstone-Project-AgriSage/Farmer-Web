@@ -233,12 +233,13 @@ export default function RegisterPage() {
             />
             <span className="text-xs text-brand-dark/60 leading-snug">
               Tôi đồng ý với{' '}
-              <a href="#" className="text-brand-green hover:underline">
-                Điều khoản dịch vụ
+              {/* A new tab, so what the farmer already typed in the form stays. */}
+              <a href="/chinh-sach#dieu-khoan" target="_blank" rel="noopener" className="text-brand-green hover:underline">
+                Điều khoản sử dụng
               </a>{' '}
               và{' '}
-              <a href="#" className="text-brand-green hover:underline">
-                Chính sách bảo mật nông hộ
+              <a href="/chinh-sach#bao-mat" target="_blank" rel="noopener" className="text-brand-green hover:underline">
+                Chính sách bảo mật
               </a>{' '}
               của AgriSage.
             </span>

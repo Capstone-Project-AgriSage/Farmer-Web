@@ -28,3 +28,6 @@ PROJECT_CONTEXT.md
 
 # Tool cache
 .impeccable/
+
+# The Android app for the download button is copied here when the web is deployed (src/features/home/appDownload.ts)
+public/downloads/*.apk

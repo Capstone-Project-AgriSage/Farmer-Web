@@ -29,6 +29,22 @@ npm run preview    # xem thử bản build production
 npm run lint       # chạy oxlint
 ```
 
+### Biến môi trường khi build để deploy
+
+| Biến | Ví dụ | Ý nghĩa |
+|---|---|---|
+| `VITE_API_URL` | `https://api.example.org` | Địa chỉ API (không có `/api` ở cuối). Để trống khi web và API cùng một địa chỉ. |
+| `VITE_ANDROID_APK_URL` | `/downloads/agrisage-nong-dan.apk` | Link nút "Tải ứng dụng cho Android" ở trang chủ. Để trống thì nút hiện "Bản Android sắp có". |
+| `VITE_ANDROID_APK_VERSION` | `1.0.0` | Phiên bản hiện dưới nút (tuỳ chọn). |
+| `VITE_ANDROID_APK_SIZE` | `48 MB` | Dung lượng hiện dưới nút (tuỳ chọn). |
+
+File APK không nằm trong git (`public/downloads/*.apk` bị bỏ qua). Khi deploy, chép APK bản release vào
+`public/downloads/` trước khi build (hoặc vào thư mục `downloads/` của bản build), rồi đặt `VITE_ANDROID_APK_URL`
+trỏ tới nó. Lưu ý giới hạn dung lượng một file của nơi host (ví dụ Cloudflare Pages: 25 MB).
+
+Trang chính sách nằm ở `/chinh-sach` (`src/features/policy/PolicyPage.tsx`): khi hệ thống đổi cách thu thập hay gửi
+dữ liệu (nhà cung cấp AI, thanh toán, SMS...), sửa trang này và ngày cập nhật của nó.
+
 ## Cấu trúc thư mục
 
 ```

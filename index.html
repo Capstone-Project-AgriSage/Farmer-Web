@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <!--
+      "Thêm vào Màn hình chính" (iPhone, Android): the shortcut gets the AgriSage icon and name. The manifest keeps
+      display "browser" on purpose: the shortcut opens the normal browser, so the sign-in stays and payOS returns to the
+      same tab. A standalone home-screen app on iPhone keeps its own storage, apart from Safari, and a payment that
+      returns to Safari would land signed out.
+    -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="AgriSage" />
+    <meta name="theme-color" content="#2d3a2e" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AgriSage - Nông nghiệp số & Chẩn đoán AI</title>
     <script>

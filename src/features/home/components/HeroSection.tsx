@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Download } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { m, useScroll, useTransform } from 'framer-motion'
 import Magnetic from '../../../components/ui/Magnetic'
@@ -8,6 +8,7 @@ import { setHeroVisible } from '../../../components/layout/heroSignal'
 import { useMotionPolicy, type MotionPolicy } from '../../../motion/useMotionPolicy'
 import { useMediaQuery } from '../../../motion/useMediaQuery'
 import { DURATION, EASE } from '../../../motion/tokens'
+import { scrollToElement } from '../../../motion/scrollToElement'
 
 /** Aerial rice paddies, Mixkit free license. Only played with full motion; other policies show the poster photo. */
 const HERO_VIDEO_URL = 'https://assets.mixkit.co/videos/13001/13001-720.mp4'
@@ -176,13 +177,20 @@ export default function HeroSection() {
             </Link>
             </Magnetic>
             <Magnetic>
-            <Link
-              to="/ai-doctor"
+            {/* Down to the "Tải ứng dụng" section of this page (AI diagnosis stays one tap away in the chip above). */}
+            <a
+              href="#tai-ung-dung"
+              onClick={(event) => {
+                const target = document.getElementById('tai-ung-dung')
+                if (!target) return
+                event.preventDefault()
+                scrollToElement(target, { smooth: policy !== 'none' })
+              }}
               className="focus-ring inline-flex items-center justify-center gap-2 min-h-[48px] px-7 border border-brand-dark/30 bg-white/40 text-brand-dark text-[15px] tracking-wide rounded-full hover:bg-white/80 transition-colors"
             >
-              Chẩn đoán AI
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
+              Tải ứng dụng
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
             </Magnetic>
           </div>
         </HeroItem>

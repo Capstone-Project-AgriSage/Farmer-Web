@@ -129,6 +129,16 @@ export default function Footer() {
                   Giới thiệu AgriSage
                 </Link>
               </li>
+              <li>
+                <Link className={linkClass} to="/#tai-ung-dung">
+                  Tải ứng dụng
+                </Link>
+              </li>
+              <li>
+                <Link className={linkClass} to="/chinh-sach">
+                  Chính sách &amp; điều khoản
+                </Link>
+              </li>
             </ul>
             <div className="pt-3">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-white/20 text-[13px] text-white/75 rounded-full">

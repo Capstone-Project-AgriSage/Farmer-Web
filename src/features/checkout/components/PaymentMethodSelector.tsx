@@ -3,6 +3,7 @@ import { creditApi } from '../../../api/creditApi'
 import type { MyCreditSummary, MyCurrentSeason } from '../../../api/types'
 import { DUE_RULE_LABEL, formatDate } from '../../debt/debtLabels'
 import { formatVnd } from '../../../data/format'
+import { STORE } from '../../../config/store'
 import { usePermissions } from '../../../context/PermissionContext'
 import PermissionAction from '../../../components/auth/PermissionAction'
 
@@ -144,7 +145,7 @@ export default function PaymentMethodSelector({
               />
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-brand-dark">Ghi vào Sổ nợ (đại lý Hai Thắng)</span>
+                  <span className="text-xs text-brand-dark">Ghi vào Sổ nợ ({STORE.shortName})</span>
                   <span className="px-2 py-0.5 rounded-full bg-brand-dark text-white text-[10px] tracking-wide ">
                     0% Lãi suất
                   </span>
@@ -157,7 +158,7 @@ export default function PaymentMethodSelector({
                 )}
                 {creditState !== 'loading' && !creditActive && (
                   <p className="mt-2 text-[11px] text-rose-600">
-                    * Bác chưa được cấp hạn mức mua chịu. Liên hệ đại lý Hai Thắng để được cấp.
+                    * Bác chưa được cấp hạn mức mua chịu. Liên hệ {STORE.shortName} để được cấp.
                   </p>
                 )}
                 {creditActive && credit && (

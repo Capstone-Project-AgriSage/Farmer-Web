@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Reveal from '../../../components/ui/Reveal'
 import SectionHeader from '../../../components/ui/SectionHeader'
+import { STORE } from '../../../config/store'
 
 // Answers restate what the app already does (checkout, debt book, AI Doctor). Order tracking is shown in the "how it works"
 // chapter and the support contact sits next to the list, so those two questions were dropped.
@@ -68,7 +69,11 @@ export default function FaqSection() {
           <SectionHeader eyebrow="Giải đáp" title="Câu hỏi thường gặp" />
           <Reveal className="mt-6">
             <p className="text-[15px] md:text-base text-text-secondary leading-relaxed">
-              Chưa thấy câu trả lời? Gọi <span className="text-text-primary">1900 6828</span> hoặc{' '}
+              Chưa thấy câu trả lời? Gọi{' '}
+              <a href={STORE.phoneHref} className="focus-ring text-text-primary">
+                {STORE.phone}
+              </a>{' '}
+              hoặc{' '}
               <Link to="/contact" className="focus-ring text-text-primary underline underline-offset-4 hover:no-underline">
                 gửi yêu cầu cho đại lý
               </Link>

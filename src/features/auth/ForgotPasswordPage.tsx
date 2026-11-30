@@ -6,6 +6,7 @@ import { ApiError, describeApiError } from '../../api/client'
 import { isValidEmail, isVietnameseMobile } from '../../utils/validation'
 import AuthLayout from './components/AuthLayout'
 import Spinner from '../../components/ui/Spinner'
+import { STORE } from '../../config/store'
 
 /** The server answers the same whether or not the account exists, so every message here is neutral. */
 function describeForgotError(err: unknown): string {
@@ -151,9 +152,9 @@ export default function ForgotPasswordPage() {
       <div className="text-center text-xs text-brand-dark/50 flex items-center justify-center gap-1.5 pt-1">
         <span className="material-symbols-outlined text-[16px] text-brand-green">support_agent</span>
         <span>
-          Cần hỗ trợ khẩn cấp? Gọi kỹ sư trực tuyến:{' '}
+          Cần hỗ trợ? Gọi cửa hàng:{' '}
           <strong className="text-brand-dark hover:underline">
-            <a href="tel:19006828">1900 6828</a>
+            <a href={STORE.phoneHref}>{STORE.phone}</a>
           </strong>
         </span>
       </div>

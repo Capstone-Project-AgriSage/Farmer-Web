@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PermissionAction from '../auth/PermissionAction'
 import { useMotionPolicy } from '../../motion/useMotionPolicy'
+import { STORE } from '../../config/store'
 
 const linkClass =
   'focus-ring-light inline-block py-1 text-[15px] text-white/75 hover:text-white hover:underline underline-offset-4 transition-colors'
@@ -68,11 +69,7 @@ export default function Footer() {
             </p>
             <div className="space-y-2 text-[15px] text-white/70 pt-1">
               <p>
-                <span className="text-white">Trung tâm điều hành:</span> Tòa nhà AgriTech, Khu Công
-                nghệ cao, TP. Hồ Chí Minh.
-              </p>
-              <p>
-                <span className="text-white">Đại lý Hai Thắng:</span> Thị trấn Thới Lai, TP. Cần Thơ.
+                <span className="text-white">{STORE.shortName}:</span> {STORE.address}.
               </p>
             </div>
           </div>
@@ -112,7 +109,17 @@ export default function Footer() {
             <h3 className="text-[13px] uppercase tracking-[0.16em] text-white/65">Hỗ trợ</h3>
             <ul>
               <li className="py-1 text-[15px] text-white/75">
-                Tổng đài kỹ sư: <span className="text-white">1900 6828</span> (7:00 – 20:00)
+                Điện thoại cửa hàng:{' '}
+                <a className="focus-ring-light text-white hover:underline underline-offset-4" href={STORE.phoneHref}>
+                  {STORE.phone}
+                </a>{' '}
+                ({STORE.hours})
+              </li>
+              <li className="py-1 text-[15px] text-white/75">
+                Email:{' '}
+                <a className="focus-ring-light text-white hover:underline underline-offset-4" href={`mailto:${STORE.email}`}>
+                  {STORE.email}
+                </a>
               </li>
               <li>
                 <Link className={linkClass} to="/contact">
@@ -143,7 +150,7 @@ export default function Footer() {
             <div className="pt-3">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-white/20 text-[13px] text-white/75 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-white/80" aria-hidden="true"></span>
-                <span>Đại lý Hai Thắng đang trực tuyến</span>
+                <span>Mở cửa {STORE.hours} mọi ngày</span>
               </div>
             </div>
           </div>

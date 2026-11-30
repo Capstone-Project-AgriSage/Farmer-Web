@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { formatVnd } from '../../../data/format'
 import type { OrderResponse } from '../../../api/types'
+import { STORE } from '../../../config/store'
+import { ORDER_STATUS, labelOf } from '../orderLabels'
 
 export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
   return (
@@ -12,7 +14,7 @@ export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
           <span className="material-symbols-outlined text-5xl">check_circle</span>
         </div>
         <span className="text-xs tracking-[0.25em]  text-brand-dark/50 mb-3">
-          Xác nhận thành công • Đã ghi nhận vào kho Hai Thắng (Thới Lai)
+          Xác nhận thành công • Đã ghi nhận vào kho {STORE.shortName}
         </span>
         <h1 className="text-2xl sm:text-3xl font-helvetica-neue tracking-tight text-brand-dark">
           Cảm ơn Bác nông dân!
@@ -41,8 +43,8 @@ export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
             </span>
           </div>
           <div className="bg-brand-cream p-3 border border-brand-dark/10 text-left">
-            <span className="text-[11px] tracking-[0.15em]  text-brand-dark/50 block">Dự kiến giao</span>
-            <span className="text-sm text-brand-green">Sáng mai (trước 11h)</span>
+            <span className="text-[11px] tracking-[0.15em]  text-brand-dark/50 block">Trạng thái</span>
+            <span className="text-sm text-brand-green">{labelOf(ORDER_STATUS, order.status).label}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
@@ -51,7 +53,7 @@ export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
             className="px-5 py-2.5 rounded-full border border-brand-dark/20 bg-white hover:bg-brand-light text-brand-dark text-xs tracking-wide  flex items-center gap-2 transition-colors"
           >
             <span className="material-symbols-outlined text-lg text-brand-dark/60">print</span>
-            <span>In phiếu giao nhận &amp; hóa đơn</span>
+            <span>In thông tin đơn hàng</span>
           </button>
           <Link
             to="/orders"

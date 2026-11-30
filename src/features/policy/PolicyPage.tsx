@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useScrollToHash } from '../../hooks/useScrollToHash'
+import { STORE } from '../../config/store'
 
 /**
  * Privacy policy, terms of use and the app's permissions, for the farmer web and the Android app (which links here).
@@ -75,7 +76,7 @@ const providers = [
   {
     name: 'OpenStreetMap, Open-Meteo, Google Fonts, Mixkit',
     data: 'Địa chỉ IP của thiết bị, như khi bạn mở bất kỳ trang web nào.',
-    why: 'Hiển thị bản đồ giao hàng, thời tiết (theo một điểm cố định ở Cần Thơ, không theo vị trí của bạn), phông chữ và video trang chủ.',
+    why: `Hiển thị bản đồ giao hàng, thời tiết (theo một điểm cố định ở ${STORE.city}, không theo vị trí của bạn), phông chữ và video trang chủ.`,
   },
 ]
 

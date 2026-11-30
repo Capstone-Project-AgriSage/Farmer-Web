@@ -42,6 +42,9 @@ File APK không nằm trong git (`public/downloads/*.apk` bị bỏ qua). Khi de
 `public/downloads/` trước khi build (hoặc vào thư mục `downloads/` của bản build), rồi đặt `VITE_ANDROID_APK_URL`
 trỏ tới nó. Lưu ý giới hạn dung lượng một file của nơi host (ví dụ Cloudflare Pages: 25 MB).
 
+Thông tin cửa hàng (tên, địa chỉ, điện thoại, giờ mở cửa, email) nằm ở `src/config/store.ts`: mọi trang đọc từ
+đó, nên khi đổi chỉ sửa file này.
+
 Trang chính sách nằm ở `/chinh-sach` (`src/features/policy/PolicyPage.tsx`): khi hệ thống đổi cách thu thập hay gửi
 dữ liệu (nhà cung cấp AI, thanh toán, SMS...), sửa trang này và ngày cập nhật của nó.
 

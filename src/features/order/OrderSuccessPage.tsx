@@ -6,11 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import type { OrderResponse } from '../../api/types'
 import OrderSuccessStepper from './components/OrderSuccessStepper'
 import SuccessHeroBanner from './components/SuccessHeroBanner'
-import OrderTimeline from './components/OrderTimeline'
 import DeliveryInfoCard from './components/DeliveryInfoCard'
-import PaymentReceiptCard from './components/PaymentReceiptCard'
 import OrderItemsSummaryCard from './components/OrderItemsSummaryCard'
-import AgronomistCard from './components/AgronomistCard'
 import PostPurchaseGuarantees from './components/PostPurchaseGuarantees'
 
 export default function OrderSuccessPage() {
@@ -46,14 +43,11 @@ export default function OrderSuccessPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-7 flex flex-col gap-6">
-            <OrderTimeline />
             <DeliveryInfoCard order={order} />
-            <PaymentReceiptCard order={order} />
           </div>
 
           <div className="lg:col-span-5 flex flex-col gap-6">
             <OrderItemsSummaryCard order={order} />
-            <AgronomistCard />
             <PostPurchaseGuarantees />
           </div>
         </div>

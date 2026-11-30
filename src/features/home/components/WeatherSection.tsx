@@ -4,14 +4,15 @@ import { Link } from 'react-router-dom'
 import { useInView } from 'framer-motion'
 import Reveal from '../../../components/ui/Reveal'
 import { useMotionPolicy } from '../../../motion/useMotionPolicy'
+import { STORE } from '../../../config/store'
 
-// Thới Lai, Cần Thơ. Data: Open-Meteo (free, no key). Its free tier is for non-commercial use and asks for attribution.
+// At the store (src/config/store.ts). Data: Open-Meteo (free, no key). Its free tier is for non-commercial use and asks for attribution.
 const URL =
-  'https://api.open-meteo.com/v1/forecast?latitude=10.05&longitude=105.6' +
+  `https://api.open-meteo.com/v1/forecast?latitude=${STORE.location[0]}&longitude=${STORE.location[1]}` +
   '&current=temperature_2m,relative_humidity_2m,weather_code,is_day' +
   '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
   '&timezone=Asia%2FHo_Chi_Minh&forecast_days=3'
-const CACHE_KEY = 'agrisage.weather.thoi-lai'
+const CACHE_KEY = 'agrisage.weather.store'
 const CACHE_MS = 10 * 60 * 1000
 
 interface Weather {
@@ -92,7 +93,7 @@ function dayLabel(iso: string, index: number) {
 const skeleton = 'bg-white/15 rounded-[var(--radius-surface)] animate-pulse'
 
 /**
- * Full-width band whose photo, tint and rain follow the current weather in Thới Lai: a huge temperature, the condition,
+ * Full-width band whose photo, tint and rain follow the current weather at the store: a huge temperature, the condition,
  * the next three days and a prompt to check the field. While the band is off screen its animations are paused.
  */
 export default function WeatherSection() {
@@ -160,7 +161,7 @@ export default function WeatherSection() {
               Thời tiết ruộng
             </Reveal>
             <h2 id="weather-title" className="mt-2 text-[length:var(--type-h3)] leading-[var(--type-h3-lh)] font-normal tracking-tight text-white">
-              Thới Lai, Cần Thơ{night ? ' · đêm nay' : ' · hôm nay'}
+              {STORE.city}{night ? ' · đêm nay' : ' · hôm nay'}
             </h2>
           </div>
           <p className="text-[13px] text-white/75">

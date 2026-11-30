@@ -1,4 +1,6 @@
 import type { OrderResponse } from '../../../api/types'
+import { STORE } from '../../../config/store'
+import { formatAddress } from '../orderLabels'
 
 export default function DeliveryInfoCard({ order }: { order: OrderResponse }) {
   return (
@@ -27,8 +29,8 @@ export default function DeliveryInfoCard({ order }: { order: OrderResponse }) {
         </div>
         <div className="flex flex-col">
           <span className="text-xs tracking-[0.15em]  text-brand-dark/50">Kho hàng xuất phát:</span>
-          <span className="text-brand-dark mt-0.5">Kho Đại lý Vật tư Hai Thắng</span>
-          <span className="text-xs text-brand-dark/50">Thị trấn Thới Lai, Huyện Thới Lai, Cần Thơ</span>
+          <span className="text-brand-dark mt-0.5">Kho {STORE.name}</span>
+          <span className="text-xs text-brand-dark/50">{STORE.address}</span>
         </div>
       </div>
       <div className="mt-4 pt-3 border-t border-brand-dark/10">
@@ -36,18 +38,18 @@ export default function DeliveryInfoCard({ order }: { order: OrderResponse }) {
           Địa chỉ nhận hàng &amp; Vị trí ruộng lúa:
         </span>
         <p className="text-brand-dark text-sm mt-1">
-          {order.deliveryAddress ? `${order.deliveryAddress.addressLine}, ${order.deliveryAddress.ward}, ${order.deliveryAddress.district}, ${order.deliveryAddress.province}` : 'Nhận tại cửa hàng'}
+          {order.deliveryAddress ? formatAddress(order.deliveryAddress) : 'Nhận tại cửa hàng'}
         </p>
       </div>
-      <div className="mt-3 p-3 bg-brand-light border border-brand-dark/10 text-xs text-brand-dark/70 flex items-start gap-2">
-        <span className="material-symbols-outlined text-base mt-0.5 text-brand-green">local_shipping</span>
-        <div>
-          <strong className="text-brand-dark">Ghi chú giao vật tư ruộng lúa:</strong>
-          <p className="mt-0.5 text-brand-dark/60">
-            &quot;Giao phân bón và thuốc BVTV tận chòi ruộng lúa ST25, gọi điện thoại trước 15 phút để ra mở cổng đón ghe/xe.&quot;
-          </p>
+      {order.note && (
+        <div className="mt-3 p-3 bg-brand-light border border-brand-dark/10 text-xs text-brand-dark/70 flex items-start gap-2">
+          <span className="material-symbols-outlined text-base mt-0.5 text-brand-green">local_shipping</span>
+          <div>
+            <strong className="text-brand-dark">Ghi chú đơn hàng:</strong>
+            <p className="mt-0.5 text-brand-dark/60 whitespace-pre-line">{order.note}</p>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

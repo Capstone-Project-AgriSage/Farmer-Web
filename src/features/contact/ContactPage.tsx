@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { contentApi } from '../../api/contentApi'
 import { ApiError, describeApiError } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
+import { STORE } from '../../config/store'
 
 const REQUEST_TYPES = ['Kỹ thuật canh tác', 'Đặt vật tư', 'Sổ nợ', 'Khác']
 
@@ -74,38 +75,29 @@ export default function ContactPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-10">
           <div className="lg:col-span-5 space-y-4">
             <div className="border border-brand-dark/10 bg-white p-5 flex items-start gap-3">
-              <span className="material-symbols-outlined text-brand-dark text-[22px]">support_agent</span>
+              <span className="material-symbols-outlined text-brand-dark text-[22px]">call</span>
               <div>
-                <div className="text-sm font-medium text-brand-dark">Tổng đài kỹ sư tư vấn mùa vụ</div>
-                <a href="tel:19006828" className="text-brand-dark font-helvetica-neue tracking-tight text-lg hover:text-brand-green transition-colors">
-                  1900 6828
+                <div className="text-sm font-medium text-brand-dark">Điện thoại cửa hàng</div>
+                <a href={STORE.phoneHref} className="text-brand-dark font-helvetica-neue tracking-tight text-lg hover:text-brand-green transition-colors">
+                  {STORE.phone}
                 </a>
-                <div className="text-xs text-brand-dark/50 mt-0.5">7:00 - 20:00 tất cả các ngày trong tuần</div>
-              </div>
-            </div>
-            <div className="border border-brand-dark/10 bg-white p-5 flex items-start gap-3">
-              <span className="material-symbols-outlined text-brand-dark text-[22px]">location_on</span>
-              <div>
-                <div className="text-sm font-medium text-brand-dark">Trung tâm điều hành</div>
-                <div className="text-sm text-brand-dark/60 mt-1 leading-relaxed">
-                  Tòa nhà AgriTech, Khu Công nghệ cao, TP. Hồ Chí Minh
-                </div>
+                <div className="text-xs text-brand-dark/50 mt-0.5">{STORE.hours}, {STORE.days}</div>
               </div>
             </div>
             <div className="border border-brand-dark/10 bg-white p-5 flex items-start gap-3">
               <span className="material-symbols-outlined text-brand-dark text-[22px]">store</span>
               <div>
-                <div className="text-sm font-medium text-brand-dark">Đại lý Vật tư Nông nghiệp Hai Thắng</div>
-                <div className="text-sm text-brand-dark/60 mt-1 leading-relaxed">
-                  Thị trấn Thới Lai, Huyện Thới Lai, TP. Cần Thơ (ĐBSCL)
-                </div>
+                <div className="text-sm font-medium text-brand-dark">{STORE.name}</div>
+                <div className="text-sm text-brand-dark/60 mt-1 leading-relaxed">{STORE.address}</div>
               </div>
             </div>
             <div className="border border-brand-dark/10 bg-white p-5 flex items-start gap-3">
               <span className="material-symbols-outlined text-brand-dark text-[22px]">mail</span>
               <div>
                 <div className="text-sm font-medium text-brand-dark">Email hỗ trợ</div>
-                <div className="text-sm text-brand-dark/60 mt-1">hotro@agrisage.vn</div>
+                <a href={`mailto:${STORE.email}`} className="text-sm text-brand-dark/60 mt-1 block hover:text-brand-green transition-colors">
+                  {STORE.email}
+                </a>
               </div>
             </div>
           </div>

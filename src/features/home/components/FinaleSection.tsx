@@ -3,14 +3,15 @@ import { ArrowRight } from 'lucide-react'
 import LineReveal from '../../../components/ui/LineReveal'
 import Reveal from '../../../components/ui/Reveal'
 import { useAuth } from '../../../context/AuthContext'
+import { STORE } from '../../../config/store'
 
-// Same four promises as before, shortened. The figures (100%, 0%, 2 giờ, 24/7) are not verified yet: confirm them with the
+// Same four promises as before, shortened. The figures (100%, 0%, 2 giờ) are not verified yet: confirm them with the
 // dealer before launch, or remove them.
 const commitments = [
   { title: '100% chính hãng', note: 'Tem VAT, mã QR truy xuất' },
   { title: 'Bảo lãnh nợ', note: 'Hạn mức 0% lãi suất' },
-  { title: 'Giao tận ruộng', note: 'Trong 2 giờ quanh Thới Lai' },
-  { title: 'Kỹ sư nông học 24/7', note: 'Tư vấn phác đồ phun thuốc' },
+  { title: 'Giao tận ruộng', note: 'Trong 2 giờ quanh cửa hàng' },
+  { title: 'Kỹ sư nông học', note: `Tư vấn phác đồ phun thuốc, ${STORE.hours}` },
 ]
 
 const primary =

@@ -1,3 +1,5 @@
+import { STORE } from '../../../config/store'
+
 // Online orders are always delivered by the store: there is no choice of carrier, no express fee and no promised time slot in
 // the API (the order total is the sum of its lines), so this step only explains what happens next.
 export default function ShippingMethodSelector() {
@@ -16,7 +18,7 @@ export default function ShippingMethodSelector() {
           <span className="material-symbols-outlined text-brand-green text-[22px]">local_shipping</span>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-brand-dark">Đại lý Hai Thắng giao tận nơi</span>
+              <span className="text-xs text-brand-dark">{STORE.shortName} giao tận nơi</span>
               <span className="px-2 py-0.5 rounded-full bg-brand-dark text-white text-[10px] tracking-wide ">
                 Miễn phí
               </span>

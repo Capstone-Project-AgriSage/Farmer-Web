@@ -390,7 +390,7 @@ export default function OrderDetailPage() {
             </section>
           </aside>
         </div>
-        <OrderReturnPanel key={order.id} refreshKey={returnRevision} orderId={order.id} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
+        <OrderReturnPanel key={`return:${order.id}`} refreshKey={returnRevision} orderId={order.id} orderItems={order.items} deliveryAddress={order.deliveryAddress} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
         <OrderExchangePanel key={order.id} refreshKey={returnRevision} orderId={order.id} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
       </div>
     </div>

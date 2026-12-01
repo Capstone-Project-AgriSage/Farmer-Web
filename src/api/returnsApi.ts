@@ -1,17 +1,30 @@
 import { api } from './client'
 import type { Exchangeable, ExchangeRequest } from './exchangesApi'
+import type { DeliveryAddressResponse, PagedResult } from './types'
+
+export const returnReasons = { WRONG_PRODUCT: 'Giao sai sản phẩm', DAMAGED_PRODUCT: 'Sản phẩm bị hư hỏng', QUALITY_ISSUE: 'Chất lượng không đạt', EXPIRED_PRODUCT: 'Hết hạn sử dụng', DELIVERY_DAMAGE: 'Hư hỏng khi vận chuyển', CUSTOMER_REJECTION: 'Không còn nhu cầu', OTHER: 'Lý do khác' } as const
+export type ReturnReason = keyof typeof returnReasons
+export type PickupAddress = { recipientName: string; recipientPhone: string; addressLine: string; province: string; ward?: string | null; district?: string | null; latitude?: number | null; longitude?: number | null }
+export interface ReturnCollection { method: 'STORE_DROP_OFF' | 'STAFF_PICKUP'; address: DeliveryAddressResponse | null; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null } | null; assignedAt: string | null }
+export interface CreateReturn { orderId: string; reasonSummary: string; items: ExchangeRequest['items']; collectionMethod: ReturnCollection['method']; pickupAddressId?: string; pickupAddress?: PickupAddress }
 
 export const returnStatus: Record<string, string> = { REQUESTED: 'Chờ duyệt', APPROVED: 'Đã duyệt', RECEIVED: 'Đã nhận hàng', INSPECTED: 'Đã kiểm tra', PARTIALLY_RESOLVED: 'Đang hoàn tiền', REFUND_PENDING: 'Chờ hoàn tiền', COMPLETED: 'Hoàn thành', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' }
 export interface ReturnSummary { id: string; orderId: string; returnNumber: string; status: string; requestedAt: string; totalReturnAmount: number; totalRefundAmount: number }
 export interface SalesReturn extends ReturnSummary {
   reasonSummary: string | null; totalDebtAdjustment: number
-  items: { id: string; orderItemId: string; returnedBaseQuantity: number; conditionStatus: string; inspectionNote: string | null }[]
+  collection?: ReturnCollection | null
+  items: { id: string; orderItemId: string; inventoryLotId: string; returnedBaseQuantity: number; reasonCode: string; conditionStatus: string; inspectionNote: string | null }[]
   refunds: { id: string; amount: number; status: string }[]
 }
 export const returnsApi = {
   returnable: (id: string) => api<Exchangeable>(`/api/me/orders/${id}/returnable`),
-  list: (orderId: string, page: number) => api<{ items: ReturnSummary[]; totalPages: number }>(`/api/me/returns?orderId=${encodeURIComponent(orderId)}&page=${page}&pageSize=10`),
+  list: async (orderId: string, page: number) => {
+    const result = await api<PagedResult<ReturnSummary>>(`/api/me/returns?${new URLSearchParams({ orderId, page: String(page), pageSize: '10' })}`)
+    // Fail closed against an older deployment that ignores orderId; never display another order's returns.
+    if (result.items.some(item => item.orderId !== orderId)) throw new Error('Không tải được trả hàng theo đơn. Backend cần cập nhật bộ lọc orderId.')
+    return result
+  },
   get: (id: string) => api<SalesReturn>(`/api/me/returns/${id}`),
-  create: (orderId: string, reasonSummary: string, items: ExchangeRequest['items']) => api<SalesReturn>('/api/me/returns', { method: 'POST', body: JSON.stringify({ orderId, reasonSummary, items }) }),
+  create: (data: CreateReturn) => api<SalesReturn>('/api/me/returns', { method: 'POST', body: JSON.stringify(data) }),
   cancel: (id: string, reason: string) => api<SalesReturn>(`/api/me/returns/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
 }

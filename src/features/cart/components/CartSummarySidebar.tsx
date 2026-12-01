@@ -1,5 +1,6 @@
 import PermissionAction from '../../../components/auth/PermissionAction'
 import { formatVnd } from '../../../data/format'
+import { STORE } from '../../../config/store'
 
 interface CartSummarySidebarProps {
   itemCount: number
@@ -87,9 +88,9 @@ export default function CartSummarySidebar({
         </div>
         <a
           className="text-brand-dark hover:text-brand-green text-sm tracking-tight transition-colors flex-shrink-0"
-          href="tel:19006828"
+          href={STORE.phoneHref}
         >
-          1900 6828
+          {STORE.phone}
         </a>
       </div>
     </div>

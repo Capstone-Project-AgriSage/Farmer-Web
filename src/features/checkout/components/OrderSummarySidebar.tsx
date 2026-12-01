@@ -1,6 +1,7 @@
 import PermissionAction from '../../../components/auth/PermissionAction'
 import { Link } from 'react-router-dom'
 import { formatVnd } from '../../../data/format'
+import { STORE } from '../../../config/store'
 import { PRODUCT_IMAGE_FALLBACK, handleImageError } from '../../../utils/image'
 import type { CartItem } from '../../../api/types'
 
@@ -126,7 +127,7 @@ export default function OrderSummarySidebar({
               support_agent
             </span>
             <span>
-              Kỹ sư nông học hỗ trợ kỹ thuật pha thuốc 24/7 qua <strong className="text-brand-dark">1900 6828</strong>.
+              Kỹ sư nông học hỗ trợ kỹ thuật pha thuốc ({STORE.hours}) qua <strong className="text-brand-dark">{STORE.phone}</strong>.
             </span>
           </div>
         </div>

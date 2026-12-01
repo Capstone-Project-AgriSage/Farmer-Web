@@ -3,6 +3,7 @@ import type { FarmerUser, StoreInfo } from '../types'
 import { authApi } from '../api/authApi'
 import { ApiError } from '../api/client'
 import { lookupCache } from '../api/lookupCache'
+import { STORE } from '../config/store'
 
 const TOKEN_KEY = 'agrisage.farmer_token'
 
@@ -14,12 +15,9 @@ const initialsOf = (fullName: string | null | undefined) =>
 
 export const ACTIVE_STORE: StoreInfo = {
   id: 'STORE-HT-01',
-  name: 'Đại lý Vật tư Nông nghiệp Hai Thắng',
-  address: 'Thị trấn Thới Lai, Huyện Thới Lai, TP. Cần Thơ (ĐBSCL)',
-  phone: '0918 234 567',
-  bankName: 'Vietcombank - CN Cần Thơ',
-  bankAccountNumber: '19006828999',
-  bankAccountName: 'NGUYEN VAN THANG (HAI THANG)',
+  name: STORE.name,
+  address: STORE.address,
+  phone: STORE.phone,
 }
 
 interface AuthContextValue {

@@ -1,11 +1,12 @@
 import { handleImageError } from '../../../utils/image'
 import { stockStatusTone } from '../../../utils/stockStatus'
 import type { Product } from '../../../types'
+import { STORE } from '../../../config/store'
 
 const guarantees: [string, string][] = [
   ['check_circle', 'Bảo lãnh mùa vụ chính hãng'],
   ['assignment_return', 'Đổi trả miễn phí 7 ngày'],
-  ['support_agent', 'Kỹ sư tư vấn nông học 24/7'],
+  ['support_agent', `Kỹ sư tư vấn nông học ${STORE.hours}`],
   ['local_shipping', 'Giao tận vườn hỏa tốc 2-4h'],
 ]
 

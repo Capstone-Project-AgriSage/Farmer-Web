@@ -21,14 +21,15 @@ export interface AddressFormValues {
 
 export type AddressFormErrors = Partial<Record<keyof AddressFormValues, string>>
 
+// A new address starts empty: the farmer types their own, never a sample person or place.
 export const addressFormDefaults: AddressFormValues = {
-  recipientName: 'Nguyễn Văn Hùng',
-  phone: '0918 234 567',
-  province: 'Cần Thơ',
-  district: 'Huyện Thới Lai',
-  ward: 'Thị trấn Thới Lai',
-  addressDetail: 'Ấp Thới Thuận (gần ngã ba Kênh Xáng, cách đại lý Hai Thắng 1.5km)',
-  note: 'Đường bê tông bờ kênh, xe tải 2.5 tấn hoặc ghe vào tận ruộng lúa. Gọi Chú Hùng trước khi giao hàng 15 phút.',
+  recipientName: '',
+  phone: '',
+  province: '',
+  district: '',
+  ward: '',
+  addressDetail: '',
+  note: '',
   useAddressBook: true,
   selectedAddressId: '',
 }

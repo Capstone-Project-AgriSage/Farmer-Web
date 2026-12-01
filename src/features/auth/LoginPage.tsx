@@ -4,7 +4,6 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAuth } from '../../context/AuthContext'
 import { isValidPhoneOrEmail } from '../../utils/validation'
 import AuthLayout from './components/AuthLayout'
-import GoogleAuthButton from './components/GoogleAuthButton'
 import Spinner from '../../components/ui/Spinner'
 
 /** Where to go after signing in: the page that sent the farmer here, only if it is a path of this site. */
@@ -171,20 +170,7 @@ export default function LoginPage() {
           </button>
         </div>
       </form>
-      <div className="relative my-5 text-center">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-brand-dark/10"></div>
-        </div>
-        <span className="relative bg-white px-3 text-[11px] text-brand-dark/50  tracking-[0.25em]">
-          Hoặc tiếp tục với
-        </span>
-      </div>
-      <GoogleAuthButton
-        label="Đăng nhập bằng Google"
-        onClick={() => login('google-oauth', 'google-oauth').then(() => navigate(target, { replace: true }))}
-        className="mb-6"
-      />
-      <div className="text-center pt-1 text-sm text-brand-dark/60">
+      <div className="mt-6 text-center text-sm text-brand-dark/60">
         <span>Bà con hoặc đại lý mới chưa có tài khoản?</span>
         <Link
           className="text-brand-green hover:text-brand-dark hover:underline ml-1 inline-flex items-center gap-0.5 transition-colors"

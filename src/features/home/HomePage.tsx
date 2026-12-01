@@ -15,9 +15,13 @@ import WeatherSection from './components/WeatherSection'
 import FaqSection from './components/FaqSection'
 import FinaleSection from './components/FinaleSection'
 import LatestArticles from './components/LatestArticles'
+import AppDownloadSection from './components/AppDownloadSection'
+import { useScrollToHash } from '../../hooks/useScrollToHash'
 
 export default function HomePage() {
   useDocumentTitle()
+  // /#tai-ung-dung (footer, policy page) lands on the app download section.
+  useScrollToHash()
   const [featured, setFeatured] = useState<Product[]>([])
   // Products per category id, for the counts on the category panels.
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number> | null>(null)
@@ -49,6 +53,7 @@ export default function HomePage() {
         <WeatherSection />
         <GalleryBand />
         <LatestArticles />
+        <AppDownloadSection />
         <FaqSection />
         <FinaleSection />
       </div>

@@ -53,8 +53,5 @@ export interface StoreInfo {
   name: string
   address: string
   phone: string
-  bankName: string
-  bankAccountNumber: string
-  bankAccountName: string
 }
 

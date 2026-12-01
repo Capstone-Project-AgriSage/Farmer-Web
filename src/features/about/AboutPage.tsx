@@ -8,6 +8,7 @@ import Reveal from '../../components/ui/Reveal'
 import SectionHeader from '../../components/ui/SectionHeader'
 import WordReveal from '../../components/ui/WordReveal'
 import { useAuth } from '../../context/AuthContext'
+import { STORE } from '../../config/store'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import ScrollProgress from '../../motion/ScrollProgress'
 import SmoothScroll from '../../motion/SmoothScroll'
@@ -41,16 +42,11 @@ const values = [
   {
     icon: 'local_shipping',
     title: 'Giao tận vườn nhanh chóng',
-    desc: 'Mạng lưới kho vận Lâm Đồng & ĐBSCL, giao vật tư tận vườn trong 2-4 giờ với đơn hỏa tốc.',
+    desc: `${STORE.shortName} giao vật tư tận vườn, trong 2-4 giờ với đơn hỏa tốc.`,
   },
 ]
 
 const timeline = [
-  {
-    year: '2019',
-    title: 'Khởi nguồn từ một đại lý vật tư ở Di Linh',
-    desc: 'AgriSage bắt đầu là đại lý phân bón - thuốc BVTV nhỏ tại Lâm Đồng, ghi sổ nợ bằng tay cho hơn 200 nhà vườn cà phê, sầu riêng quen thuộc.',
-  },
   {
     year: '2021',
     title: 'Số hóa sổ nợ & mở gian hàng trực tuyến',
@@ -60,11 +56,6 @@ const timeline = [
     year: '2023',
     title: 'Bác sĩ cây trồng AI ra đời',
     desc: 'Hợp tác cùng kỹ sư nông học huấn luyện mô hình chẩn đoán bệnh hại qua ảnh chụp, mở đầu bằng các bệnh phổ biến trên cà phê và sầu riêng.',
-  },
-  {
-    year: '2024',
-    title: 'Mở rộng xuống Đồng bằng Sông Cửu Long',
-    desc: 'Thêm chi nhánh kho vận tại Cần Thơ, mở rộng AI chẩn đoán sang cây lúa, phục vụ thêm hàng nghìn nông hộ trồng lúa vùng ĐBSCL.',
   },
 ]
 
@@ -77,24 +68,13 @@ const categories: { name: string; group: ProductGroup; image: string }[] = [
   { name: 'Thuốc trừ sâu sinh học', group: 'Thuốc trừ sâu sinh học', image: '/images/categories/sinh-hoc.webp' },
 ]
 
+// One store (src/config/store.ts).
 const branches = [
   {
-    icon: 'apartment',
-    title: 'Trung tâm điều hành',
-    address: 'Tòa nhà AgriTech, Khu Công nghệ cao, TP. Hồ Chí Minh',
-    note: 'Đội ngũ kỹ sư nông học & vận hành AI',
-  },
-  {
     icon: 'storefront',
-    title: 'Chi nhánh Lâm Đồng',
-    address: '142 Hùng Vương, TT. Di Linh, Tỉnh Lâm Đồng',
-    note: 'Kho vật tư cà phê, sầu riêng, rau màu',
-  },
-  {
-    icon: 'storefront',
-    title: 'Chi nhánh Cần Thơ',
-    address: 'Khu vực Ô Môn, TP. Cần Thơ',
-    note: 'Kho vật tư lúa gạo & thủy sản Đồng bằng Sông Cửu Long',
+    title: STORE.name,
+    address: STORE.address,
+    note: `${STORE.phone} · ${STORE.hours}, ${STORE.days}`,
   },
 ]
 
@@ -188,7 +168,7 @@ export default function AboutPage() {
           <div className="max-w-7xl mx-auto px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
             <div className="lg:col-span-4">
               <div className="lg:sticky lg:top-28">
-                <SectionHeader eyebrow="Hành trình" title="Từ một đại lý nhỏ ở Di Linh đến hệ sinh thái số" />
+                <SectionHeader eyebrow="Hành trình" title="Từ sổ nợ giấy đến hệ sinh thái số" />
               </div>
             </div>
             <div ref={timelineRef} className="lg:col-span-8 relative">
@@ -250,10 +230,10 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* Network: hovering or focusing one location dims the others. */}
+        {/* The store: address, phone and opening hours. */}
         <section className="w-full py-20 md:py-28">
           <div className="max-w-7xl mx-auto px-6 lg:px-8">
-            <SectionHeader eyebrow="Mạng lưới" title="2 chi nhánh kho vận, 1 trung tâm điều hành" />
+            <SectionHeader eyebrow="Cửa hàng" title="Địa chỉ cửa hàng" />
             <ul className="group/network mt-10 md:mt-14 border-t border-brand-dark/20">
               {branches.map((branch, index) => (
                 <Reveal as="li" key={branch.title} delay={index * 0.1} y={20} className="border-b border-brand-dark/20">

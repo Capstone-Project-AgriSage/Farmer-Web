@@ -34,6 +34,7 @@ const NotificationsPage = lazy(() => import('./features/notifications/Notificati
 const DiagnosisHistoryPage = lazy(() => import('./features/ai-doctor/DiagnosisHistoryPage'))
 const DiagnosisCasePage = lazy(() => import('./features/ai-doctor/DiagnosisCasePage'))
 const NotFoundPage = lazy(() => import('./features/misc/NotFoundPage'))
+const PolicyPage = lazy(() => import('./features/policy/PolicyPage'))
 
 const publicRoutes = [
   { index: true, element: <HomePage /> },
@@ -46,6 +47,7 @@ const publicRoutes = [
   { path: 'cart', element: <PermissionRoute codes={['MY_CART.READ']} allowGuest><CartPage /></PermissionRoute> },
   { path: 'order-success', element: <PermissionRoute codes={['MY_ORDERS.READ']} allowGuest><OrderSuccessPage /></PermissionRoute> },
   { path: 'about', element: <AboutPage /> },
+  { path: 'chinh-sach', element: <PolicyPage /> },
   { path: 'knowledge', element: <KnowledgePage /> },
   { path: 'knowledge/:slug', element: <ArticleDetailPage /> },
   { path: 'contact', element: <ContactPage /> },

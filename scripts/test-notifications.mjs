@@ -69,7 +69,7 @@ async function fixture({ role = management ? 'SALES_STAFF' : 'FARMER', count = 2
 async function passed(name) { checks++; console.log('PASS ' + name); }
 const bell = (page, count) => management
   ? page.getByRole('button', { name: count ? 'Thông báo, ' + count + ' chưa đọc' : 'Thông báo', exact: true })
-  : page.getByRole('link', { name: count ? 'Thông báo, ' + count + ' chưa đọc' : 'Thông báo', exact: true });
+  : page.getByRole('button', { name: count ? 'Thông báo, ' + count + ' chưa đọc' : 'Thông báo', exact: true });
 const row = (page, n) => page.locator('[data-notification-id="' + id(n) + '"]');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 

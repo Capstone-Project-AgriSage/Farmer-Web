@@ -1,3 +1,4 @@
+import NotificationBell from '../../features/notifications/NotificationBell'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -136,23 +137,7 @@ export default function Header({ cartCount }: HeaderProps) {
             </Link></PermissionAction>
             {isAuthenticated && (
               <>
-                <Link
-                  to="/notifications"
-                  aria-label={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo'}
-                  className="focus-ring relative inline-flex items-center justify-center w-11 h-11 text-brand-dark/80 hover:text-brand-dark transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
-                    notifications
-                  </span>
-                  {unreadCount > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-xs leading-[18px] text-center"
-                    >
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
+                <NotificationBell />
                 <PermissionAction codes={['MY_PROFILE.READ']}><Link to="/account" className={utilityLinkClass}>
                   Tài khoản
                 </Link></PermissionAction>
@@ -187,6 +172,7 @@ export default function Header({ cartCount }: HeaderProps) {
                 </span>
               )}
             </Link></PermissionAction>
+            {isAuthenticated && <NotificationBell />}
             <button
               ref={toggleRef}
               type="button"

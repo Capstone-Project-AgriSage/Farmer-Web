@@ -175,7 +175,7 @@ export default function AdvisoryProblemPage() {
                   id="advisory-area"
                   inputMode="decimal"
                   value={areaText}
-                  onChange={(e) => setAreaText(e.target.value.replace(/[^0-9.,]/g, ''))}
+                  onChange={(e) => setAreaText(e.target.value)}
                   maxLength={12}
                   placeholder="Ví dụ: 3"
                   aria-invalid={areaError !== null}

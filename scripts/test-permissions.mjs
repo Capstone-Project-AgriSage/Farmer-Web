@@ -27,10 +27,10 @@ const order = { id, orderNumber: 'DH-KIEM-THU', status: 'PENDING_CONFIRMATION', 
 const pageResult = (items) => ({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: items.length ? 1 : 0 })
 let checks = 0
 
-async function fixture(codes, route = '/cart', { guest = false, fail = false, mobile = false, clock = false } = {}) {
+async function fixture(codes, route = '/cart', { guest = false, fail = false, mobile = false, clock = false, emptyCart = false } = {}) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
   if (!guest) await context.addInitScript((value) => localStorage.setItem('agrisage.farmer_token', value), token)
-  const state = { codes: [...codes], fail, rejectUpdate: false, requests: [], cart: structuredClone(cart), holdUpdate: null, updateReleased: false }
+  const state = { codes: [...codes], fail, rejectUpdate: false, requests: [], cart: emptyCart ? { ...cart, items: [], subtotalAmount: 0 } : structuredClone(cart), holdUpdate: null, updateReleased: false }
   await context.route('**/api/**', async (intercept) => {
     const request = intercept.request()
     const url = new URL(request.url())
@@ -206,6 +206,15 @@ try {
   await checkoutCase.page.getByRole('button', { name: /Xác nhận đặt hàng ngay/ }).waitFor()
   await pass('checkout requires payment authority and avoids ungranted credit/address reads', checkoutCase)
   await checkoutCase.context.close()
+
+  const emptyCheckout = await fixture(['MY_CART.READ', 'MY_ORDERS.CHECKOUT', 'MY_PAYMENTS.CREATE'], '/checkout', { emptyCart: true })
+  await emptyCheckout.page.getByRole('heading', { name: 'Giỏ hàng trống', exact: true }).waitFor()
+  assert.equal(await emptyCheckout.page.getByRole('button', { name: /Xác nhận đặt hàng ngay/ }).count(), 0)
+  assert.equal(emptyCheckout.state.requests.some(request => request.method === 'POST' && request.path === '/api/me/orders'), false)
+  await emptyCheckout.page.getByRole('link', { name: 'Chọn sản phẩm', exact: true }).click()
+  await emptyCheckout.page.waitForURL('**/products')
+  await pass('TC1805 empty checkout blocks submission and returns to the product catalog', emptyCheckout)
+  await emptyCheckout.context.close()
 
   const failCase = await fixture([], '/cart', { fail: true })
   await failCase.page.getByRole('heading', { name: 'Chưa tải được quyền truy cập' }).waitFor()

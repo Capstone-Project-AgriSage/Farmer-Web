@@ -39,7 +39,7 @@ export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: s
   finally { setSearchBusy(false) }
  }
  const submit = async () => {
-  if (!source || busy) return
+  if (!source || busy || source.exchangeBlockedReason) return
   const items: ExchangeRequest['items'] = []
   source.items.forEach(i => i.sources.forEach((s, index) => {
    const q = quantities[`${i.orderItemId}:${index}`] ?? 0
@@ -63,7 +63,7 @@ export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: s
  }
  return <div className="space-y-5 text-slate-900">
   {error && <p role="alert" className="bg-rose-50 text-rose-800 rounded-lg p-3">{error}</p>}
-  {!source ? error ? <button type="button" className="border rounded-lg px-4 py-2" onClick={() => { setError(''); setRevision(revision + 1) }}>Tải lại điều kiện đổi hàng</button> : <p>Đang tải điều kiện đổi hàng...</p> : <>
+  {!source ? error ? <button type="button" className="border rounded-lg px-4 py-2" onClick={() => { setError(''); setRevision(revision + 1) }}>Tải lại điều kiện đổi hàng</button> : <p>Đang tải điều kiện đổi hàng...</p> : source.exchangeBlockedReason ? <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">{source.exchangeBlockedReason}</p> : <>
    <h2 className="font-semibold text-lg">Hàng thu hồi từ {source.orderNumber}</h2>
    <p className="text-sm text-slate-600">Nhập số lượng theo đơn vị cơ sở. Các yêu cầu trả/đổi đang xử lý đã được trừ khỏi số còn lại.</p>
    {source.items.map(i => <fieldset key={i.orderItemId} disabled={busy} className="border rounded-xl p-4 space-y-3">

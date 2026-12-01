@@ -76,6 +76,7 @@ const cases = {
 }
 
 async function check(name, fn) {
+  if (process.env.ADVISORY_CASE_FILTER && !name.includes(process.env.ADVISORY_CASE_FILTER)) return
   try {
     await fn()
     checks++
@@ -114,7 +115,8 @@ async function fixture({ signedIn = true, permissions = FARMER, viewport = { wid
       const crop = url.searchParams.get('cropType')
       const found = rows.filter((p) => (!type || p.problemType === type) && (!crop || (p.cropType ?? 'RICE') === crop)
         && (!text || fold(p.name).includes(text) || fold(p.summary ?? '').includes(text)))
-      return json({ items: found, page: 1, pageSize: 50, totalCount: found.length, totalPages: 1 })
+      const page = Number(url.searchParams.get('page') || 1), pageSize = Number(url.searchParams.get('pageSize') || 50)
+      return json({ items: found.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: found.length, totalPages: Math.ceil(found.length / pageSize) })
     }
     if (path === '/api/me/advisory/recommendations') {
       if (state.recommendError) return json({ title: 'Not Found', status: 404 }, 404)
@@ -274,10 +276,11 @@ try {
     await page.goto(base + PROBLEM)
     await page.getByTestId('advisory-product-sp1').waitFor()
     const before = recommendCalls(state).length
-    for (const bad of ['0', '1.2.3', '5000']) {
+    for (const bad of ['-1', '-0.5', '0', '1.2.3', '1e3', '1x2', '5000']) {
       await page.getByTestId('advisory-area').fill(bad)
       await page.getByTestId('advisory-apply').click()
       await page.getByText('Bác nhập diện tích là số lớn hơn 0').waitFor()
+      assert.equal(await page.getByTestId('advisory-area').inputValue(), bad, 'Invalid input stays visible instead of becoming a different positive area')
     }
     assert.equal(recommendCalls(state).length, before)
     await context.close()
@@ -476,6 +479,32 @@ try {
       els.every((el) => el.getBoundingClientRect().width <= parseFloat(getComputedStyle(el).fontSize) * 1.25))
     assert.equal(glyphs, true, 'an icon missing from the font subset shows its name as a wide word')
     if (process.env.ADVISORY_SCREENSHOT_DIR) await page.screenshot({ path: process.env.ADVISORY_SCREENSHOT_DIR + '/390-problem.png', fullPage: true })
+    await context.close()
+  })
+  await check('TC3208 problem pagination retries, appends unique results and resets when the crop changes', async () => {
+    const rows = Array.from({ length: 52 }, (_, i) => ({ id: 'qa-page-' + i, code: 'QA_PAGE_' + i, name: 'QA Problem ' + i, problemType: 'DISEASE', summary: 'QA symptom', cropType: i < 50 ? 'RICE' : 'DURIAN', matchedBy: 'NAME' }))
+    const { context, page, state } = await fixture({ rows })
+    page.setDefaultTimeout(5000)
+    await page.goto(base + '/advisory')
+    await page.getByTestId('advisory-problem-QA_PAGE_49').waitFor()
+    assert.equal(await page.locator('a[href^="/advisory/problem/"]').count(), 50)
+    state.problemError = true
+    await page.getByTestId('advisory-load-more').click()
+    await page.getByRole('alert').waitFor()
+    assert.match(await page.getByRole('alert').innerText(), /tạm|thử lại/i)
+    assert.equal(await page.locator('a[href^="/advisory/problem/"]').count(), 50)
+    state.problemError = false
+    await page.getByTestId('advisory-load-more').click()
+    await page.getByTestId('advisory-problem-QA_PAGE_51').waitFor()
+    const links = await page.locator('a[href^="/advisory/problem/"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))
+    assert.equal(links.length, 52)
+    assert.equal(new Set(links).size, 52)
+    assert.equal(await page.getByTestId('advisory-load-more').count(), 0)
+    await page.getByTestId('advisory-crop-DURIAN').click()
+    await page.getByTestId('advisory-problem-QA_PAGE_51').waitFor()
+    assert.equal(await page.locator('a[href^="/advisory/problem/"]').count(), 2)
+    assert.equal(problemCalls(state).at(-1).query.page, '1')
+    assert.equal(problemCalls(state).at(-1).query.cropType, 'DURIAN')
     await context.close()
   })
 } finally {

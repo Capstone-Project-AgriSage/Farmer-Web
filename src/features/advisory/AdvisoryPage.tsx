@@ -23,12 +23,15 @@ export default function AdvisoryPage() {
   const [crop, setCrop] = useState(() => readLastCrop() ?? '')
   const [attempt, setAttempt] = useState(0)
   // Answers remember the request they belong to, so loading is derived instead of being set before each request.
-  const [loaded, setLoaded] = useState<{ key: string; items: AdvisoryProblem[] } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; items: AdvisoryProblem[]; page: number; totalPages: number } | null>(null)
+  const [moreState, setMoreState] = useState<{ key: string; busy: boolean; error: string | null } | null>(null)
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
   const key = `${search}|${type}|${crop}|${attempt}`
   const items = loaded?.key === key ? loaded.items : null
   const error = failed?.key === key ? failed.message : null
   const isLoading = items === null && error === null
+  const moreLoading = moreState?.key === key && moreState.busy
+  const moreError = moreState?.key === key ? moreState.error : null
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(text.trim()), SEARCH_DEBOUNCE_MS)
@@ -37,9 +40,9 @@ export default function AdvisoryPage() {
 
   useEffect(() => {
     let live = true
-    advisoryApi.problems({ search, type: type || undefined, cropType: crop || undefined }).then(
+    advisoryApi.problems({ search, type: type || undefined, cropType: crop || undefined, page: 1 }).then(
       (page) => {
-        if (live) setLoaded({ key, items: page.items })
+        if (live) setLoaded({ key, items: page.items, page: page.page, totalPages: page.totalPages })
       },
       (err: unknown) => {
         if (live) setFailed({ key, message: describeAdvisoryError(err, 'problems') })
@@ -53,6 +56,28 @@ export default function AdvisoryPage() {
   const pickCrop = (next: string) => {
     setCrop(next)
     rememberCrop(next || null)
+  }
+
+  const loadMore = async () => {
+    if (!loaded || loaded.key !== key || moreLoading || loaded.page >= loaded.totalPages) return
+    const currentPage = loaded.page
+    setMoreState({ key, busy: true, error: null })
+    try {
+      const next = await advisoryApi.problems({ search, type: type || undefined, cropType: crop || undefined, page: currentPage + 1 })
+      setLoaded(previous => {
+        if (!previous || previous.key !== key || previous.page !== currentPage) return previous
+        const seen = new Set(previous.items.map(item => item.id))
+        const extra = next.items.filter(item => {
+          if (seen.has(item.id)) return false
+          seen.add(item.id)
+          return true
+        })
+        return { key, items: [...previous.items, ...extra], page: next.page, totalPages: next.totalPages }
+      })
+      setMoreState(previous => previous?.key === key ? { key, busy: false, error: null } : previous)
+    } catch (err) {
+      setMoreState(previous => previous?.key === key ? { key, busy: false, error: describeAdvisoryError(err, 'problems') } : previous)
+    }
   }
 
   return (
@@ -170,6 +195,15 @@ export default function AdvisoryPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {moreError && <p role="alert" className="mt-4 text-status-error">{moreError}</p>}
+          {loaded?.key === key && loaded.page < loaded.totalPages && (
+            <div className="mt-6 text-center">
+              <button type="button" data-testid="advisory-load-more" disabled={moreLoading} onClick={() => void loadMore()}
+                className="focus-ring min-h-11 rounded-full border border-brand-dark/30 px-7 py-2 text-brand-dark hover:bg-brand-dark hover:text-white disabled:opacity-50">
+                {moreLoading ? 'Đang tải...' : 'Xem thêm vấn đề'}
+              </button>
+            </div>
           )}
         </section>
       </div>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ordersApi } from '../../api/ordersApi'
 import { startPayosPayment } from './payos'
 import { ApiError, describeApiError } from '../../api/client'
@@ -19,7 +19,7 @@ import OrderSummarySidebar from './components/OrderSummarySidebar'
 
 
 export default function CheckoutPage() {
-  const { items, subtotal, refreshCart } = useCart()
+  const { items, subtotal, refreshCart, isLoading } = useCart()
   const { hasPermission } = usePermissions()
   const navigate = useNavigate()
   useDocumentTitle('Thanh toán đơn hàng')
@@ -33,7 +33,7 @@ export default function CheckoutPage() {
   // The API has no shipping fee: the order total is the sum of its lines, and the store delivers online orders for free.
   const shippingFee = 0
   const total = subtotal + shippingFee
-  const canConfirm = hasPermission('MY_ORDERS.CHECKOUT')
+  const canConfirm = items.length > 0 && !isLoading && hasPermission('MY_ORDERS.CHECKOUT')
     && hasPermission(paymentMethod === 'payos' ? 'MY_PAYMENTS.CREATE' : 'MY_CREDIT.READ')
 
   const handleAddressChange = (field: keyof AddressFormValues, value: string) => {
@@ -41,7 +41,7 @@ export default function CheckoutPage() {
   }
 
   const handleConfirm = async () => {
-    if (!canConfirm) return
+    if (!canConfirm || items.length === 0) return
     const errors = validateAddressForm(address)
     setAddressErrors(errors)
     if (Object.keys(errors).length > 0) {
@@ -98,6 +98,25 @@ export default function CheckoutPage() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="bg-brand-cream text-brand-dark">
+        <CheckoutStepper />
+        <div className="max-w-3xl mx-auto px-6 py-12 text-center">
+          {isLoading ? <p role="status">Đang tải giỏ hàng...</p> : (
+            <section className="bg-white border border-brand-dark/10 p-8 space-y-4">
+              <h1 className="text-2xl">Giỏ hàng trống</h1>
+              <p>Bác vui lòng thêm sản phẩm vào giỏ trước khi thanh toán.</p>
+              <Link to="/products" className="inline-flex min-h-11 items-center rounded-full bg-brand-dark px-6 text-white hover:bg-brand-green">
+                Chọn sản phẩm
+              </Link>
+            </section>
+          )}
+        </div>
+      </div>
+    )
   }
 
   return (

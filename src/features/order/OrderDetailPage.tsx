@@ -1,3 +1,4 @@
+import OrderReturnPanel from '../returns/OrderReturnPanel'
 import OrderExchangePanel from '../exchanges/OrderExchangePanel'
 import PermissionAction from '../../components/auth/PermissionAction'
 import { lazy, Suspense, useState, useEffect } from 'react'
@@ -39,6 +40,7 @@ export default function OrderDetailPage() {
   const { hasPermission } = usePermissions()
   const canReadDeliveries = hasPermission('MY_DELIVERIES.READ')
   const canReadPayments = hasPermission('MY_PAYMENTS.READ')
+  const [returnRevision, setReturnRevision] = useState(0)
   const [order, setOrder] = useState<OrderResponse | null>(null)
   const [deliveries, setDeliveries] = useState<MyDelivery[]>([])
   const [paymentSummary, setPaymentSummary] = useState<OrderPaymentSummary | null>(null)
@@ -388,7 +390,8 @@ export default function OrderDetailPage() {
             </section>
           </aside>
         </div>
-        <OrderExchangePanel key={order.id} orderId={order.id} completed={order.status === 'COMPLETED'} />
+        <OrderReturnPanel key={order.id} refreshKey={returnRevision} orderId={order.id} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
+        <OrderExchangePanel key={order.id} refreshKey={returnRevision} orderId={order.id} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
       </div>
     </div>
   )

@@ -5,7 +5,10 @@ import type { DeliveryAddressResponse, PagedResult } from './types'
 export const returnReasons = { WRONG_PRODUCT: 'Giao sai sản phẩm', DAMAGED_PRODUCT: 'Sản phẩm bị hư hỏng', QUALITY_ISSUE: 'Chất lượng không đạt', EXPIRED_PRODUCT: 'Hết hạn sử dụng', DELIVERY_DAMAGE: 'Hư hỏng khi vận chuyển', CUSTOMER_REJECTION: 'Không còn nhu cầu', OTHER: 'Lý do khác' } as const
 export type ReturnReason = keyof typeof returnReasons
 export type PickupAddress = { recipientName: string; recipientPhone: string; addressLine: string; province: string; ward?: string | null; district?: string | null; latitude?: number | null; longitude?: number | null }
-export interface ReturnCollection { method: 'STORE_DROP_OFF' | 'STAFF_PICKUP'; address: DeliveryAddressResponse | null; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null } | null; assignedAt: string | null }
+/** One time the store sent a staff member to collect the goods (FLOW_4 §6 pickup attempts), newest first. */
+export interface ReturnPickupAttempt { id: string; status: 'ASSIGNED' | 'PICKED_UP' | 'FAILED' | 'CANCELLED'; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null }; scheduledAt: string | null; note: string | null; pickedUpAt: string | null; failedAt: string | null; failureReason: string | null; cancelledAt: string | null; cancelReason: string | null; createdAt: string }
+/** Older API answers have no `pickups`. */
+export interface ReturnCollection { method: 'STORE_DROP_OFF' | 'STAFF_PICKUP'; address: DeliveryAddressResponse | null; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null } | null; assignedAt: string | null; pickups?: ReturnPickupAttempt[] }
 export interface CreateReturn { orderId: string; reasonSummary: string; items: ExchangeRequest['items']; collectionMethod: ReturnCollection['method']; pickupAddressId?: string; pickupAddress?: PickupAddress }
 
 export const returnStatus: Record<string, string> = { REQUESTED: 'Chờ duyệt', APPROVED: 'Đã duyệt', RECEIVED: 'Đã nhận hàng', INSPECTED: 'Đã kiểm tra', PARTIALLY_RESOLVED: 'Đang hoàn tiền', REFUND_PENDING: 'Chờ hoàn tiền', COMPLETED: 'Hoàn thành', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' }

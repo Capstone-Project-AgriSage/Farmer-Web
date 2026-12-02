@@ -40,8 +40,8 @@ export default function DebtDueGroups({ groups, activeSeasonId, onPickSeason }: 
             <li key={`${seasonId ?? 'tier'}-${group.dueDate}`} className={`p-5 border rounded-[var(--radius-surface)] bg-white ${picked ? 'border-brand-dark' : 'border-brand-dark/15'}`}>
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
-                  <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary">{group.collectionSeason ? 'Thu theo vụ' : 'Thu theo hạng tín dụng'}</p>
-                  <h3 className="mt-1 text-lg font-medium text-text-primary">{group.collectionSeason?.name ?? 'Không thuộc vụ nào'}</h3>
+                  <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary">{group.collectionSeason ? 'Thu theo vụ' : 'Thu theo kỳ hạn'}</p>
+                  <h3 className="mt-1 text-lg font-medium text-text-primary">{group.collectionSeason?.name ?? 'Khoản nợ ngoài vụ mùa'}</h3>
                 </div>
                 <DueStateBadge state={group.dueState} />
               </div>

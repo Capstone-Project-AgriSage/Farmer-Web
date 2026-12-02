@@ -87,6 +87,16 @@ try {
   await detail.getByRole('link', { name: '0909000111' }).waitFor()
   assert.equal(await detail.getByRole('link', { name: '0909000111' }).getAttribute('href'), 'tel:0909000111')
   pass('pickup assignee and callable phone refresh independently of original delivery')
+  const failedTrip = { id: id(80), status: 'FAILED', assignedTo: { storeMemberId: id(76), fullName: 'Lê Văn Trước', phoneNumber: null }, scheduledAt: null, note: null, pickedUpAt: null, failedAt: '2026-12-01T09:00:00Z', failureReason: 'Khách vắng nhà', cancelledAt: null, cancelReason: null, createdAt: now }
+  state.records[0].collection.pickups = [{ ...failedTrip, id: id(81), status: 'ASSIGNED', assignedTo: state.records[0].collection.assignedTo, scheduledAt: '2026-12-02T02:30:00Z', failedAt: null, failureReason: null }, failedTrip]
+  await detail.getByRole('button', { name: 'Làm mới tiến trình' }).click()
+  await detail.getByTestId('pickup-current').filter({ hasText: 'Hẹn đến lấy hàng lúc' }).waitFor()
+  await detail.getByText(/Lê Văn Trước: không lấy được .*\(Khách vắng nhà\)/).waitFor()
+  state.records[0].collection.pickups = [failedTrip]; state.records[0].collection.assignedTo = null
+  await detail.getByRole('button', { name: 'Làm mới tiến trình' }).click()
+  await detail.getByTestId('pickup-current').filter({ hasText: 'Lần lấy hàng chưa thành công: Khách vắng nhà. Cửa hàng sẽ hẹn lại với bạn.' }).waitFor()
+  await detail.getByText('Chờ cửa hàng phân công người đến lấy.', { exact: true }).waitFor()
+  pass('appointment, an earlier failed trip and the latest failure reason are shown')
   await detail.getByLabel('Lý do hủy', { exact: true }).fill('Đổi ý')
   page.once('dialog', dialog => dialog.accept())
   await detail.getByRole('button', { name: 'Hủy yêu cầu trả hàng', exact: true }).click()

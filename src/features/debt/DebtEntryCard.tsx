@@ -49,14 +49,14 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
   return (
     <article
       className={`border rounded-[var(--radius-surface)] ${
-        isDisputed ? 'border-status-error/50 bg-status-error-surface' : isClosed ? 'border-brand-dark/10 bg-brand-light' : 'border-brand-dark/15 bg-white'
+        isDisputed ? 'border-status-warning/40 bg-status-warning-surface' : isClosed ? 'border-brand-dark/10 bg-brand-light' : 'border-brand-dark/15 bg-white'
       }`}
     >
       <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-start justify-between gap-5">
         <div className="space-y-3 min-w-0">
           <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
             <h3 className="text-xl font-medium tracking-tight text-text-primary">{entry.orderNumber ?? entry.entryNumber}</h3>
-            {entry.orderNumber && <span className="text-[15px] text-text-secondary">({entry.entryNumber})</span>}
+            {entry.orderNumber && <span className="text-[15px] text-text-secondary">(mã nợ {entry.entryNumber})</span>}
             <span className={`px-3 py-0.5 rounded-full border text-[13px] font-medium ${TONE_CLASSES[status.tone]}`}>{status.label}</span>
             {entry.isOverdue && !isClosed && (
               <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full border border-status-warning/50 bg-status-warning-surface text-status-warning text-[13px] font-medium">
@@ -67,7 +67,7 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
               </span>
             )}
           </div>
-          {!isClosed && entry.dueState && (
+          {!isClosed && entry.dueState && !(entry.dueState === 'OVERDUE' && entry.isOverdue) && (
             <div className="flex items-center gap-2 flex-wrap">
               <DueStateBadge state={entry.dueState} />
               {entry.isRolledOver && (
@@ -115,7 +115,7 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
           <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
             type="button"
             onClick={() => onDispute(entry)}
-            className="focus-ring min-h-[44px] px-5 rounded-full border border-status-error/50 text-[15px] text-status-error hover:bg-status-error-surface transition-colors"
+            className="focus-ring min-h-[44px] px-5 rounded-full border border-brand-dark/30 text-[15px] text-text-primary hover:bg-brand-light transition-colors"
           >
             Khiếu nại
           </button></PermissionAction>

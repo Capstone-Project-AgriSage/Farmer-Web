@@ -8,7 +8,7 @@ export const ENTRY_STATUS: Record<DebtEntryStatus, { label: string; tone: Tone }
   OPEN: { label: 'Chưa trả', tone: 'pending' },
   PARTIALLY_PAID: { label: 'Đã trả một phần', tone: 'progress' },
   PAID: { label: 'Đã tất toán', tone: 'success' },
-  DISPUTED: { label: 'Đang khiếu nại', tone: 'danger' },
+  DISPUTED: { label: 'Đang khiếu nại', tone: 'pending' },
   ADJUSTED: { label: 'Đã điều chỉnh', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'neutral' },
 }
@@ -63,7 +63,7 @@ export const REASON_CODE_LABEL: Record<string, string> = {
 export const DUE_STATE: Record<DueState, { label: string; tone: Tone; icon: string }> = {
   NOT_DUE: { label: 'Chưa đến hạn', tone: 'neutral', icon: 'schedule' },
   DUE_SOON: { label: 'Sắp đến hạn', tone: 'pending', icon: 'history' },
-  OVERDUE: { label: 'Đã qua hạn', tone: 'danger', icon: 'error' },
+  OVERDUE: { label: 'Đã qua hạn', tone: 'pending', icon: 'schedule' },
 }
 
 export const DUE_STATE_FILTERS: { value: DueState | 'ALL'; label: string }[] = [

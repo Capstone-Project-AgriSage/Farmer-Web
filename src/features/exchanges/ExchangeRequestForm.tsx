@@ -5,6 +5,7 @@ import type { PickupAddress } from '../../api/returnsApi'
 import type { DeliveryAddressResponse } from '../../api/types'
 import PickupAddressPicker from '../returns/PickupAddressPicker'
 import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from '../returns/pickupAddress'
+import { RETURN_WINDOW_DAYS, allocateUnits, dayText, maxUnits, onlyFraction, policyError } from '../returns/returnUnits'
 
 type Product = { id: string; name: string }
 type Packaging = { id: string; packagingName: string | null; unitName: string | null; conversionToBase: number; price: number | null }
@@ -12,7 +13,8 @@ type Replacement = { storeProductId: string; productPackagingId: string; quantit
 const input = 'border border-slate-300 rounded-lg px-3 py-2 w-full bg-white text-slate-900'
 /** FNV-1a of the request: tells a changed request from a retried one without keeping bank details in sessionStorage. */
 const fingerprint = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) + ':' + text.length }
-export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null }) {
+export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null, orderItems = [] }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; packagingName?: string | null }[] }) {
+ const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'
  const [source, setSource] = useState<Exchangeable | null>(null)
  const [quantities, setQuantities] = useState<Record<string, number>>({})
  const [reason, setReason] = useState('')
@@ -53,13 +55,16 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
  }
  const submit = async () => {
   if (!source || busy || source.exchangeBlockedReason) return
+  // Store policy: whole selling units per item, spread over the item's lots in order.
   const items: ExchangeRequest['items'] = []
-  source.items.forEach(i => i.sources.forEach((s, index) => {
-   const q = quantities[`${i.orderItemId}:${index}`] ?? 0
-   if (q > 0) items.push({ orderItemId: i.orderItemId, returnedBaseQuantity: q, reasonCode: 'OTHER', deliveryItemLotAllocationId: s.deliveryItemLotAllocationId, originalStockMovementItemId: s.originalStockMovementItemId })
-  }))
+  for (const i of source.items) {
+   const units = quantities[i.orderItemId] ?? 0
+   if (!units) continue
+   const lines = units <= maxUnits(i) ? allocateUnits(i, units) : null
+   if (!lines) { setError(`Số lượng đổi ${i.productName} vượt quá số còn được đổi (tối đa ${maxUnits(i)} ${packOf(i.orderItemId)}).`); return }
+   for (const { source: s, base } of lines) items.push({ orderItemId: i.orderItemId, returnedBaseQuantity: base, reasonCode: 'OTHER', deliveryItemLotAllocationId: s.deliveryItemLotAllocationId, originalStockMovementItemId: s.originalStockMovementItemId })
+  }
   if (!items.length || !replacements.length || !reason.trim()) { setError('Chọn hàng thu hồi, hàng thay thế và nhập lý do đổi.'); return }
-  if (source.items.some(i => i.sources.reduce((sum, _, index) => sum + (quantities[`${i.orderItemId}:${index}`] ?? 0), 0) > i.returnableBaseQuantity)) { setError('Tổng số lượng đổi vượt quá số lượng còn được đổi.'); return }
   if (atHome) {
    const problem = pickupAddressProblem(addressId, address)
    if (problem) { setError(problem); return }
@@ -83,23 +88,23 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
    sessionStorage.setItem(storageKey, JSON.stringify(attempt))
    const result = await exchangesApi.create({ ...data, requestKey: attempt!.key })
    sessionStorage.removeItem(storageKey); onCreated(result)
-  } catch(e) { setError(e instanceof Error ? e.message : 'Không tạo được yêu cầu đổi hàng') }
+  } catch(e) { setError(policyError(e, 'Không tạo được yêu cầu đổi hàng', 'đổi')) }
   finally { setBusy(false) }
  }
  return <div className="space-y-5 text-slate-900">
   {error && <p role="alert" className="bg-rose-50 text-rose-800 rounded-lg p-3">{error}</p>}
   {!source ? error ? <button type="button" className="border rounded-lg px-4 py-2" onClick={() => { setError(''); setRevision(revision + 1) }}>Tải lại điều kiện đổi hàng</button> : <p>Đang tải điều kiện đổi hàng...</p> : source.exchangeBlockedReason ? <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">{source.exchangeBlockedReason}</p> : <>
    <h2 className="font-semibold text-lg">Hàng thu hồi từ {source.orderNumber}</h2>
-   <p className="text-sm text-slate-600">Nhập số lượng theo đơn vị cơ sở. Các yêu cầu trả/đổi đang xử lý đã được trừ khỏi số còn lại.</p>
-   {source.items.map(i => <fieldset key={i.orderItemId} disabled={busy} className="border rounded-xl p-4 space-y-3">
+   <p className="text-sm text-slate-600">Cửa hàng nhận đổi trong {RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng, nguyên quy cách bán (nguyên bao, chai…). Các yêu cầu trả/đổi đang xử lý đã được trừ khỏi số còn lại.</p>
+   {source.items.map(i => { const pack = packOf(i.orderItemId), max = maxUnits(i), deadline = dayText(i.returnDeadline)
+    return <fieldset key={i.orderItemId} disabled={busy} className="border rounded-xl p-4 space-y-3">
     <legend className="font-semibold px-2">{i.productName}</legend>
-    <p className="text-sm">Đã mua: {i.fulfilledBaseQuantity} · Đã trả/đang trả đổi: {i.alreadyReturnedBaseQuantity} · Còn được đổi: {i.returnableBaseQuantity}</p>
-    {i.sources.filter(s => s.returnableBaseQuantity > 0).length === 0 && <p>Không còn số lượng đủ điều kiện đổi.</p>}
-    {i.sources.map((s, index) => s.returnableBaseQuantity > 0 && <label key={`${s.inventoryLotId}:${index}`} className="grid sm:grid-cols-2 gap-2 items-center">
-     <span>Lô {s.lotNumber ?? 'không mã'} · Tối đa {Math.min(s.returnableBaseQuantity, i.returnableBaseQuantity)}</span>
-     <input aria-label={`Số lượng đổi ${i.productName}, lô ${s.lotNumber ?? index + 1}`} className={input} type="number" min="0" max={Math.min(s.returnableBaseQuantity, i.returnableBaseQuantity)} step="1" value={quantities[`${i.orderItemId}:${index}`] ?? 0} onChange={e => setQuantities({ ...quantities, [`${i.orderItemId}:${index}`]: Math.max(0, Math.floor(Number(e.target.value))) })} />
-    </label>)}
-   </fieldset>)}
+    <p className="text-sm">Đã mua: {Math.round(i.fulfilledBaseQuantity / i.conversionToBase * 100) / 100} {pack} · Còn được đổi: {max} {pack}</p>
+    {deadline && <p className="text-xs text-slate-600">{max > 0 ? `Đổi đến hết ngày ${deadline}` : `Hạn đổi đã hết ngày ${deadline}`}</p>}
+    {onlyFraction(i) ? <p className="text-sm text-amber-800">Chỉ còn phần lẻ, không đủ một {pack}. Cửa hàng chỉ nhận đổi nguyên quy cách bán.</p>
+     : max === 0 ? <p>Không còn số lượng đủ điều kiện đổi.</p>
+     : <label className="block space-y-1 text-sm"><span>Số {pack} muốn đổi (tối đa {max})</span><input aria-label={`Số lượng đổi ${i.productName}`} className={input} type="number" min="0" max={max} step="1" value={quantities[i.orderItemId] ?? 0} onChange={e => setQuantities({ ...quantities, [i.orderItemId]: Math.max(0, Math.floor(Number(e.target.value))) })} /></label>}
+   </fieldset> })}
    <h2 className="font-semibold text-lg">Sản phẩm thay thế</h2>
    <div className="flex gap-2"><input className={input} aria-label="Tên sản phẩm thay thế" placeholder="Tìm tên sản phẩm" value={search} onChange={e => setSearch(e.target.value)} disabled={busy} /><button type="button" className="border rounded-lg px-4 shrink-0" disabled={searchBusy || busy} onClick={searchProducts}>Tìm kiếm</button></div>
    <label className="block">Sản phẩm<select aria-label="Sản phẩm thay thế" className={input} value={product?.id ?? ''} disabled={searchBusy || busy} onChange={e => { if (e.target.value) void choose(e.target.value) }}><option value="">Chọn sản phẩm</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

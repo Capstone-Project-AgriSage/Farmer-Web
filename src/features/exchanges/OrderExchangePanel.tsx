@@ -7,11 +7,12 @@ import { usePermissions } from '../../context/PermissionContext'
 import { startPayosPayment } from '../checkout/payos'
 import PickupProgress from '../returns/PickupProgress'
 import ExchangeRequestForm from './ExchangeRequestForm'
+import { maxUnits } from '../returns/returnUnits'
 const addressText = (a: DeliveryAddressResponse) => [a.addressLine, a.ward, a.district, a.province].filter(Boolean).join(', ')
 const money = (v: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v)
 const conditions: Record<string, string> = { PENDING_INSPECTION: 'Chưa kiểm tra', RESELLABLE: 'Còn bán được', DAMAGED: 'Hư hỏng', EXPIRED: 'Hết hạn', UNUSABLE: 'Không sử dụng được' }
 const history: Record<string,string> = { EXCHANGE_REQUESTED: 'Đã gửi yêu cầu', EXCHANGE_APPROVE: 'Cửa hàng đã duyệt', EXCHANGE_REJECT: 'Cửa hàng từ chối', EXCHANGE_CANCEL: 'Đã hủy', EXCHANGE_RECEIVE: 'Đã nhận hàng thu hồi', EXCHANGE_INSPECT: 'Đã kiểm tra tình trạng', EXCHANGE_COMPLETE_INSPECTION: 'Đã chốt kiểm tra và chênh lệch', EXCHANGE_COMPLETE: 'Đã hoàn tất đổi hàng', EXCHANGE_ASSIGN_PICKUP: 'Cửa hàng hẹn người đến lấy hàng', EXCHANGE_CANCEL_PICKUP: 'Cửa hàng hủy lượt đến lấy hàng', EXCHANGE_CHANGE_METHOD: 'Cửa hàng đổi cách đổi hàng' }
-export default function OrderExchangePanel({ orderId, completed, onChanged, refreshKey = 0, deliveryAddress = null }: { orderId: string; completed: boolean; onChanged?: () => void; refreshKey?: number; deliveryAddress?: DeliveryAddressResponse | null }) {
+export default function OrderExchangePanel({ orderId, completed, onChanged, refreshKey = 0, deliveryAddress = null, orderItems = [] }: { orderId: string; completed: boolean; onChanged?: () => void; refreshKey?: number; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; packagingName?: string | null }[] }) {
  const { hasPermission } = usePermissions()
  const [page, setPage] = useState(1); const [list, setList] = useState<ExchangePage | null>(null)
  const [selected, setSelected] = useState<Exchange | null>(null); const [creating, setCreating] = useState(false)
@@ -25,7 +26,7 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
   exchangesApi.exchangeable(orderId).then(value => { if (active) setEligibility(value) }).catch(e => { if (active) setError(e.message) })
   return () => { active = false }
  }, [orderId, completed, hasPermission, list, refreshKey])
- const blocked = eligibility?.exchangeBlockedReason || (eligibility && !eligibility.items.some(i => i.returnableBaseQuantity > 0 && i.sources.some(s => s.returnableBaseQuantity > 0)) ? 'Đơn hàng không còn số lượng đủ điều kiện đổi.' : '')
+ const blocked = eligibility?.exchangeBlockedReason || (eligibility && !eligibility.items.some(i => maxUnits(i) > 0) ? 'Đơn hàng không còn số lượng đủ điều kiện đổi.' : '')
  const load = useCallback(async () => { if (!read) return; try { setList(await exchangesApi.list({ orderId, page })); setError('') } catch(e) { setError(e instanceof Error ? e.message : 'Không tải được yêu cầu đổi') } }, [orderId, page, read])
  useEffect(() => {
   if (!read) return
@@ -52,7 +53,7 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
   <p className="text-sm text-text-secondary">Cửa hàng thu hồi và kiểm tra hàng trước khi giao sản phẩm mới. Hàng đã trả hoặc đang đổi được trừ khỏi số lượng còn đủ điều kiện.</p>
   {blocked && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{blocked}</p>}
   {error && <p role="alert" className="text-red-800 bg-red-50 p-3 rounded-lg">{error}</p>}
-  {creating && <ExchangeRequestForm orderId={orderId} deliveryAddress={deliveryAddress} onCreated={e => { setCreating(false); setSelected(e); setPage(1); void load(); onChanged?.() }} />}
+  {creating && <ExchangeRequestForm orderId={orderId} deliveryAddress={deliveryAddress} orderItems={orderItems} onCreated={e => { setCreating(false); setSelected(e); setPage(1); void load(); onChanged?.() }} />}
   {read && <><div className="space-y-3">{list?.items.map(e => <button type="button" key={e.id} disabled={busy} className="w-full text-left border rounded-xl p-4 flex flex-wrap justify-between gap-2 hover:bg-emerald-50" onClick={() => open(e.id)}><span>{e.returnNumber} · {new Date(e.createdAt).toLocaleDateString('vi-VN')}</span><span>{exchangeStatus[e.status]}</span></button>)}{list?.items.length === 0 && <p className="text-sm text-text-secondary">Chưa có yêu cầu đổi hàng cho đơn này.</p>}</div>
   {list && list.totalPages > 1 && <nav aria-label="Phân trang đổi hàng" className="flex gap-3 items-center"><button type="button" disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>Trang trước</button><span>{page} / {list.totalPages}</span><button type="button" disabled={page >= list.totalPages || busy} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}</>}
   {selected && <div className="border-t pt-5 space-y-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{selected.return.returnNumber} · {exchangeProgress(selected)}</h3><button type="button" disabled={busy} onClick={() => open(selected.id)}>Làm mới</button></div>

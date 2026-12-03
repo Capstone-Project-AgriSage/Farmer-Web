@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type ReturnCollection, type CreateReturn } from '../../api/returnsApi'
 import { catalogApi } from '../../api/catalogApi'
-import { profileApi } from '../../api/profileApi'
-import type { AddressResponse, DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
+import type { DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
 import type { Exchangeable } from '../../api/exchangesApi'
 import { usePermissions } from '../../context/PermissionContext'
 import Modal from '../../components/ui/Modal'
 import PickupProgress from './PickupProgress'
+import PickupAddressPicker from './PickupAddressPicker'
+import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from './pickupAddress'
 
 const money = (value: number) => value.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
 const field = 'w-full rounded-xl border border-brand-dark/20 px-3 py-2'
@@ -25,10 +26,9 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   const [reason, setReason] = useState(''), [cancelReason, setCancelReason] = useState(''), [error, setError] = useState('')
   const [units, setUnits] = useState<Record<string, string>>({})
   const [method, setMethod] = useState<ReturnCollection['method']>('STAFF_PICKUP')
-  const [addresses, setAddresses] = useState<AddressResponse[]>([]), [addressId, setAddressId] = useState('')
-  const [addressError, setAddressError] = useState(''), [addressesLoading, setAddressesLoading] = useState(false)
-  const [address, setAddress] = useState<PickupAddress>({ recipientName: deliveryAddress?.recipientName ?? '', recipientPhone: deliveryAddress?.recipientPhone ?? '', addressLine: deliveryAddress?.addressLine ?? '', province: deliveryAddress?.province ?? '', ward: deliveryAddress?.ward ?? '', district: deliveryAddress?.district ?? '', latitude: deliveryAddress?.latitude, longitude: deliveryAddress?.longitude })
-  const canRead = has('MY_RETURNS.READ'), canCreate = has('MY_RETURNS.CREATE'), canReadProfile = has('MY_PROFILE.READ')
+  const { addresses, addressId, setAddressId, error: addressError, loading: addressesLoading } = usePickupAddresses(creating)
+  const [address, setAddress] = useState<PickupAddress>(() => pickupAddressFrom(deliveryAddress))
+  const canRead = has('MY_RETURNS.READ'), canCreate = has('MY_RETURNS.CREATE')
   const selectedId = selected?.id
   useEffect(() => {
     if (!canRead && !canCreate) { setLoading(false); return }
@@ -61,18 +61,6 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
     })
     return () => { active = false }
   }, [creating, selectedId, orderItems])
-  useEffect(() => {
-    if (!creating || !canReadProfile) return
-    let active = true
-    setAddressesLoading(true); setAddressError('')
-    profileApi.getAddresses().then(rows => {
-      if (!active) return
-      setAddresses(rows)
-      setAddressId(previous => rows.some(a => a.id === previous) ? previous : rows.find(a => a.isDefault)?.id || rows[0]?.id || '')
-    }).catch(e => { if (active) { setAddresses([]); setAddressId(''); setAddressError(message(e, 'Không tải được sổ địa chỉ. Bạn có thể nhập địa chỉ bên dưới.')) } })
-      .finally(() => { if (active) setAddressesLoading(false) })
-    return () => { active = false }
-  }, [creating, canReadProfile])
   const unit = (itemId: string) => units[orderItems.find(i => i.id === itemId)?.storeProductId ?? ''] ?? 'đơn vị nhỏ nhất'
   const refresh = () => { setRevision(v => v + 1); onChanged() }
   const open = async (id: string) => {
@@ -101,10 +89,8 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
       if (!Number.isSafeInteger(total) || total > item.returnableBaseQuantity) { setError(`Số lượng trả ${item.productName} vượt quá số còn được trả.`); return }
     }
     if (!items.length) { setError('Chọn ít nhất một sản phẩm cần trả.'); return }
-    if (method === 'STAFF_PICKUP' && !addressId) {
-      if (![address.recipientName, address.recipientPhone, address.addressLine, address.province].every(v => v.trim())) { setError('Nhập đủ tên, số điện thoại và địa chỉ lấy hàng.'); return }
-      if (!/^(?:0[35789]\d{8}|\+84[35789]\d{8})$/.test(address.recipientPhone.trim())) { setError('Số điện thoại lấy hàng chưa hợp lệ.'); return }
-    }
+    const addressProblem = method === 'STAFF_PICKUP' ? pickupAddressProblem(addressId, address) : null
+    if (addressProblem) { setError(addressProblem); return }
     setBusy(true); setError('')
     try {
       const result = await returnsApi.create({ orderId, reasonSummary: reason.trim() || [...new Set(items.map(i => returnReasons[i.reasonCode as ReturnReason]))].join('; '), items, collectionMethod: method,
@@ -143,14 +129,8 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
         <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách gửi hàng trả</legend>
           <label className="block space-y-1 text-sm"><span>Hình thức trả hàng</span><select className={field} value={method} onChange={e => setMethod(e.target.value as ReturnCollection['method'])}><option value="STAFF_PICKUP">Nhờ nhân viên đến lấy</option><option value="STORE_DROP_OFF">Tự mang đến cửa hàng</option></select></label>
           {method === 'STAFF_PICKUP' && <>
-            <h3 className="font-medium">Địa chỉ lấy hàng</h3>
-            {addressesLoading && <p role="status" className="text-sm">Đang tải sổ địa chỉ…</p>}
-            {addressError && <p role="alert" className="text-sm text-red-800">{addressError} Bạn có thể nhập địa chỉ bên dưới.</p>}
-            {addresses.length > 0 && <label className="block space-y-1 text-sm"><span>Chọn địa chỉ lấy hàng</span><select className={field} value={addressId} onChange={e => setAddressId(e.target.value)}><option value="">Nhập địa chỉ khác</option>{addresses.map(a => <option key={a.id} value={a.id}>{a.recipientName} · {addressText(a)}</option>)}</select></label>}
-            {addressId ? <p className="text-sm">{addresses.find(a => a.id === addressId)?.recipientPhone}</p> : <div className="grid gap-3 sm:grid-cols-2">{([
-              ['recipientName', 'Người giao hàng trả', 150, true], ['recipientPhone', 'Số điện thoại lấy hàng', 20, true], ['addressLine', 'Số nhà, đường, ấp', 500, true], ['province', 'Tỉnh/thành phố', 150, true], ['district', 'Quận/huyện', 150, false], ['ward', 'Phường/xã', 150, false],
-            ] as const).map(([key, label, maxLength, required]) => <label key={key} className="block space-y-1 text-sm"><span>{label}{required && ' *'}</span><input className={field} type={key === 'recipientPhone' ? 'tel' : 'text'} required={required} maxLength={maxLength} value={address[key] ?? ''} onChange={e => setAddress(prev => ({ ...prev, [key]: e.target.value, ...(key === 'addressLine' || key === 'province' || key === 'district' || key === 'ward' ? { latitude: null, longitude: null } : {}) }))} /></label>)}</div>}
-            <p className="text-xs text-text-secondary">Cửa hàng sẽ phân công nhân viên sau khi duyệt. Bạn xem tên và số điện thoại tại chi tiết yêu cầu.</p>
+            <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
+              hint="Cửa hàng sẽ phân công nhân viên sau khi duyệt. Bạn xem tên và số điện thoại tại chi tiết yêu cầu." />
           </>}
         </fieldset>
       </form>

@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
-import { exchangesApi, type Exchange, type Exchangeable, type ExchangeRequest } from '../../api/exchangesApi'
+import { exchangesApi, type Exchange, type Exchangeable, type ExchangeMethod, type ExchangeRefundBank, type ExchangeRefundMethod, type ExchangeRequest } from '../../api/exchangesApi'
 import { api } from '../../api/client'
+import type { PickupAddress } from '../../api/returnsApi'
+import type { DeliveryAddressResponse } from '../../api/types'
+import PickupAddressPicker from '../returns/PickupAddressPicker'
+import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from '../returns/pickupAddress'
 
 type Product = { id: string; name: string }
 type Packaging = { id: string; packagingName: string | null; unitName: string | null; conversionToBase: number; price: number | null }
 type Replacement = { storeProductId: string; productPackagingId: string; quantity: number; name: string }
 const input = 'border border-slate-300 rounded-lg px-3 py-2 w-full bg-white text-slate-900'
-export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: string; onCreated: (exchange: Exchange) => void }) {
+/** FNV-1a of the request: tells a changed request from a retried one without keeping bank details in sessionStorage. */
+const fingerprint = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) + ':' + text.length }
+export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null }) {
  const [source, setSource] = useState<Exchangeable | null>(null)
  const [quantities, setQuantities] = useState<Record<string, number>>({})
  const [reason, setReason] = useState('')
@@ -21,6 +27,13 @@ export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: s
  const [revision, setRevision] = useState(0)
  const [busy, setBusy] = useState(false)
  const [searchBusy, setSearchBusy] = useState(false)
+ // Exchange at home (EXCHANGES.md): the store collects the goods at this address and delivers the new ones there.
+ const [method, setMethod] = useState<ExchangeMethod>('IN_STORE')
+ const atHome = method === 'AT_HOME'
+ const { addresses, addressId, setAddressId, error: addressError, loading: addressesLoading } = usePickupAddresses(atHome)
+ const [address, setAddress] = useState<PickupAddress>(() => pickupAddressFrom(deliveryAddress))
+ const [refundMethod, setRefundMethod] = useState<ExchangeRefundMethod>('CASH_ON_DELIVERY')
+ const [bank, setBank] = useState<ExchangeRefundBank>({ bankName: '', accountNumber: '', accountHolder: '' })
  useEffect(() => {
   let active = true
   exchangesApi.exchangeable(orderId).then(r => { if (active) setSource(r) }).catch(e => { if (active) setError(e.message) })
@@ -47,9 +60,21 @@ export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: s
   }))
   if (!items.length || !replacements.length || !reason.trim()) { setError('Chọn hàng thu hồi, hàng thay thế và nhập lý do đổi.'); return }
   if (source.items.some(i => i.sources.reduce((sum, _, index) => sum + (quantities[`${i.orderItemId}:${index}`] ?? 0), 0) > i.returnableBaseQuantity)) { setError('Tổng số lượng đổi vượt quá số lượng còn được đổi.'); return }
+  if (atHome) {
+   const problem = pickupAddressProblem(addressId, address)
+   if (problem) { setError(problem); return }
+   if (refundMethod === 'BANK_TRANSFER') {
+    if (!bank.bankName.trim() || !bank.accountHolder.trim()) { setError('Nhập tên ngân hàng và tên chủ tài khoản để nhận tiền hoàn.'); return }
+    if (!/^\d{6,30}$/.test(bank.accountNumber.trim())) { setError('Số tài khoản gồm 6 đến 30 chữ số.'); return }
+   }
+  }
   setBusy(true); setError('')
-  const data = { orderId, reason: reason.trim(), items, replacements: replacements.map(({ storeProductId, productPackagingId, quantity: q }) => ({ storeProductId, productPackagingId, quantity: q })) }
-  const json = JSON.stringify(data)
+  const home: Pick<ExchangeRequest, 'method' | 'pickupAddressId' | 'pickupAddress' | 'refundMethod' | 'refundBank'> = atHome ? {
+   method: 'AT_HOME', ...(addressId ? { pickupAddressId: addressId } : { pickupAddress: address }), refundMethod,
+   ...(refundMethod === 'BANK_TRANSFER' ? { refundBank: { bankName: bank.bankName.trim(), accountNumber: bank.accountNumber.trim(), accountHolder: bank.accountHolder.trim() } } : {}),
+  } : {}
+  const data = { orderId, reason: reason.trim(), items, replacements: replacements.map(({ storeProductId, productPackagingId, quantity: q }) => ({ storeProductId, productPackagingId, quantity: q })), ...home }
+  const json = fingerprint(JSON.stringify(data))
   const storageKey = `exchange-request:${orderId}`
   try {
    let attempt: { json: string; key: string } | null = null
@@ -85,8 +110,23 @@ export default function ExchangeRequestForm({ orderId, onCreated }: { orderId: s
    }}>Thêm</button></div>}
    {replacements.map((i, index) => <div key={`${i.storeProductId}:${i.productPackagingId}`} className="flex justify-between gap-3 border-b py-2"><span>{i.name} × {i.quantity}</span><button type="button" disabled={busy} onClick={() => setReplacements(replacements.filter((_, n) => n !== index))} className="text-rose-700">Bỏ dòng</button></div>)}
    <label className="block">Lý do đổi hàng<textarea className={input} maxLength={1000} rows={3} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></label>
+   <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách đổi hàng</legend>
+    <label className="block space-y-1 text-sm"><span>Hình thức đổi hàng</span><select className={input} value={method} onChange={e => { setMethod(e.target.value as ExchangeMethod); setError('') }}><option value="IN_STORE">Tự mang hàng đến cửa hàng đổi</option><option value="AT_HOME">Đổi tại nhà: nhân viên đến lấy và giao hàng mới</option></select></label>
+    {atHome && <>
+     <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
+      title="Địa chỉ lấy hàng đổi và giao hàng mới" nameLabel="Người giao và nhận hàng" hint="Sau khi duyệt, cửa hàng phân công nhân viên đến lấy hàng cần đổi; hàng mới được giao tới địa chỉ này." />
+     <fieldset className="space-y-2"><legend className="font-medium">Nếu cửa hàng phải hoàn tiền chênh lệch</legend>
+      <label className="flex items-start gap-2 text-sm"><input type="radio" name="exchange-refund" className="mt-1" checked={refundMethod === 'CASH_ON_DELIVERY'} onChange={() => { setRefundMethod('CASH_ON_DELIVERY'); setError('') }} /><span>Tiền mặt: nhân viên giao hàng mang tiền đến khi giao hàng mới, Bác ký nhận</span></label>
+      <label className="flex items-start gap-2 text-sm"><input type="radio" name="exchange-refund" className="mt-1" checked={refundMethod === 'BANK_TRANSFER'} onChange={() => { setRefundMethod('BANK_TRANSFER'); setError('') }} /><span>Chuyển khoản: cửa hàng chuyển vào tài khoản của Bác và gửi ảnh chuyển khoản</span></label>
+      {refundMethod === 'BANK_TRANSFER' && <div className="grid gap-3 sm:grid-cols-3">{([
+       ['bankName', 'Ngân hàng', 100], ['accountNumber', 'Số tài khoản', 30], ['accountHolder', 'Chủ tài khoản', 150],
+      ] as const).map(([key, label, maxLength]) => <label key={key} className="block space-y-1 text-sm"><span>{label} *</span><input className={input} maxLength={maxLength} inputMode={key === 'accountNumber' ? 'numeric' : undefined} autoComplete="off" value={bank[key]} onChange={e => { setBank(prev => ({ ...prev, [key]: e.target.value })); setError('') }} /></label>)}</div>}
+      <p className="text-xs text-slate-600">Hàng mới đắt hơn thì Bác thanh toán phần chênh lệch qua payOS sau khi cửa hàng kiểm tra hàng. Thông tin ngân hàng chỉ dùng để hoàn tiền cho lần đổi này.</p>
+     </fieldset>
+    </>}
+   </fieldset>
    <p className="text-sm text-slate-600">Giá hàng thay thế được cửa hàng xác định khi gửi yêu cầu. Tiền chênh lệch được chốt sau khi kiểm tra hàng và đối trừ công nợ.</p>
-   <button type="button" className="bg-emerald-800 text-white rounded-lg px-5 py-3 disabled:opacity-50" disabled={busy || !reason.trim() || !replacements.length} onClick={submit}>{busy ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng'}</button>
+   <button type="button" className="bg-emerald-800 text-white rounded-lg px-5 py-3 disabled:opacity-50" disabled={busy || !reason.trim() || !replacements.length || (atHome && addressesLoading)} onClick={submit}>{busy ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng'}</button>
   </>}
  </div>
 }

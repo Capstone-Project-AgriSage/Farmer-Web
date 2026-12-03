@@ -80,7 +80,7 @@ async function fixture(options = {}) {
 /** Opens the form and fills 25 kg of NPK for one bottle of fungicide, with a reason. */
 async function fillForm(f) {
   await f.panel.getByRole('button', { name: 'Yêu cầu đổi hàng', exact: true }).click()
-  await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi Phân NPK, lô LOT-A', exact: true }).fill('25')
+  await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi Phân NPK', exact: true }).fill('1')
   await f.panel.getByLabel('Tên sản phẩm thay thế').fill('nấm')
   await f.panel.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
   await f.panel.getByLabel('Sản phẩm thay thế', { exact: true }).selectOption(fungicide)

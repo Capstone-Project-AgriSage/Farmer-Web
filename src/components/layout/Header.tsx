@@ -136,12 +136,9 @@ export default function Header({ cartCount }: HeaderProps) {
               Giỏ ({cartCount})
             </Link></PermissionAction>
             {isAuthenticated && (
-              <>
-                <NotificationBell />
-                <PermissionAction codes={['MY_PROFILE.READ']}><Link to="/account" className={utilityLinkClass}>
-                  Tài khoản
-                </Link></PermissionAction>
-              </>
+              <PermissionAction codes={['MY_PROFILE.READ']}><Link to="/account" className={utilityLinkClass}>
+                Tài khoản
+              </Link></PermissionAction>
             )}
             {isAuthenticated ? (
               <button type="button" onClick={handleLogout} className={authButtonClass}>
@@ -152,6 +149,7 @@ export default function Header({ cartCount }: HeaderProps) {
                 Đăng nhập
               </Link>
             )}
+            {isAuthenticated && <NotificationBell />}
           </div>
 
           <div className="lg:hidden ml-auto flex items-center gap-1">

@@ -1,14 +1,39 @@
 import { api } from './client'
+import type { PickupAddress, ReturnCollection } from './returnsApi'
 export type ExchangeStatus = 'REQUESTED' | 'APPROVED' | 'RECEIVED' | 'READY_TO_COMPLETE' | 'COMPLETED' | 'REJECTED' | 'CANCELLED'
 export const exchangeStatus: Record<ExchangeStatus, string> = { REQUESTED: 'Chờ duyệt', APPROVED: 'Đã duyệt', RECEIVED: 'Đang kiểm tra', READY_TO_COMPLETE: 'Chờ quyết toán', COMPLETED: 'Hoàn thành', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' }
+// Exchange at home (EXCHANGES.md, 2026-12-02): the store collects the old goods at the Farmer's address and delivers the
+// new ones there. Dearer → the Farmer pays the difference on the replacement order (payOS); cheaper → cash brought by the
+// driver or a bank transfer to the account the Farmer typed.
+export type ExchangeMethod = 'IN_STORE' | 'AT_HOME'
+export type ExchangeRefundMethod = 'CASH_ON_DELIVERY' | 'BANK_TRANSFER'
+export const exchangeMethod: Record<ExchangeMethod, string> = { IN_STORE: 'Đổi tại cửa hàng', AT_HOME: 'Đổi tại nhà' }
+export const exchangeRefundMethod: Record<ExchangeRefundMethod, string> = { CASH_ON_DELIVERY: 'Tiền mặt, nhân viên giao hàng mang đến', BANK_TRANSFER: 'Chuyển khoản' }
+export interface ExchangeRefundBank { bankName: string; accountNumber: string; accountHolder: string }
+/** The replacement order once settled; an at-home one waits for the difference (`remainingToPay` > 0) and the delivery. */
+export interface ExchangeReplacementOrder { orderId: string; orderNumber: string; orderStatus: string; fulfillmentType: string; remainingToPay: number }
 export interface ReturnSource { deliveryItemLotAllocationId: string | null; originalStockMovementItemId: string | null; inventoryLotId: string; lotNumber: string | null; returnableBaseQuantity: number }
 export interface Exchangeable { exchangeBlockedReason?: string | null; orderNumber: string; items: { orderItemId: string; productName: string; returnableBaseQuantity: number; alreadyReturnedBaseQuantity: number; fulfilledBaseQuantity: number; unitPrice: number; conversionToBase: number; sources: ReturnSource[] }[] }
 export interface ExchangeReturnLine { id: string; orderItemId: string; returnedBaseQuantity: number; returnValue: number; conditionStatus: string; inspectionNote: string | null; inventoryDisposition: string }
 export interface ExchangeListItem { id: string; orderId: string; orderNumber: string; returnNumber: string; customerName: string; status: ExchangeStatus; replacementAmount: number; difference: number | null; createdAt: string }
 export interface ReplacementLine { id: string; storeProductId: string; productPackagingId: string; productName: string; packagingName: string; quantity: number; baseQuantity: number; unitPrice: number; lineTotal: number }
-export interface Exchange { id: string; orderId: string; orderNumber: string; status: ExchangeStatus; reason: string; replacementAmount: number; difference: number | null; replacementOrderId: string | null; replacementOrderNumber: string | null; settlementReference: string | null; createdAt: string; completedAt: string | null; replacements: ReplacementLine[]; originalItems: { orderItemId: string; productName: string; packagingName: string }[]; history: { action: string; occurredAt: string; reason: string | null }[]; return: { id: string; returnNumber: string; customerName: string; totalReturnAmount: number; totalDebtAdjustment: number; totalRefundAmount: number; items: ExchangeReturnLine[]; refunds: { id: string; refundNumber: string; amount: number; refundMethod: string; status: string }[] } }
-export interface ExchangeRequest { orderId: string; requestKey: string; reason: string; items: { orderItemId: string; returnedBaseQuantity: number; reasonCode: string; deliveryItemLotAllocationId?: string | null; originalStockMovementItemId?: string | null }[]; replacements: { storeProductId: string; productPackagingId: string; quantity: number }[] }
+export interface Exchange { id: string; orderId: string; orderNumber: string; status: ExchangeStatus; reason: string; replacementAmount: number; difference: number | null; replacementOrderId: string | null; replacementOrderNumber: string | null; settlementReference: string | null; createdAt: string; completedAt: string | null; replacements: ReplacementLine[]; originalItems: { orderItemId: string; productName: string; packagingName: string }[]; history: { action: string; occurredAt: string; reason: string | null }[]; return: { id: string; returnNumber: string; customerName: string; totalReturnAmount: number; totalDebtAdjustment: number; totalRefundAmount: number; items: ExchangeReturnLine[]; refunds: { id: string; refundNumber: string; amount: number; refundMethod: string; status: string }[]; collection?: ReturnCollection | null }
+ /** Older API answers have none of these: an in-store exchange. */
+ method?: ExchangeMethod; refundMethod?: ExchangeRefundMethod | null; refundBank?: ExchangeRefundBank | null; replacement?: ExchangeReplacementOrder | null }
+export interface ExchangeRequest { orderId: string; requestKey: string; reason: string; items: { orderItemId: string; returnedBaseQuantity: number; reasonCode: string; deliveryItemLotAllocationId?: string | null; originalStockMovementItemId?: string | null }[]; replacements: { storeProductId: string; productPackagingId: string; quantity: number }[]
+ method?: ExchangeMethod; pickupAddressId?: string; pickupAddress?: PickupAddress; refundMethod?: ExchangeRefundMethod; refundBank?: ExchangeRefundBank }
 export interface ExchangePage { items: ExchangeListItem[]; totalCount: number; totalPages: number; page: number; pageSize: number }
+/** The status in words; a settled at-home exchange tells whether it waits for the difference or for the delivery. */
+export function exchangeProgress(e: Exchange): string {
+ const order = e.replacement
+ if (e.status === 'COMPLETED' && e.method === 'AT_HOME' && order) {
+  if (order.remainingToPay > 0) return 'Chờ thanh toán chênh lệch'
+  if (order.orderStatus !== 'COMPLETED') return 'Đang giao hàng mới'
+ }
+ return exchangeStatus[e.status]
+}
+/** Only the last 4 digits of an account number. */
+export const maskedAccount = (n: string) => n.length <= 4 ? n : `•••• ${n.slice(-4)}`
 const base = '/api/me/exchanges'
 const post = <T,>(url: string, data?: unknown) => api<T>(url, { method: 'POST', ...(data === undefined ? {} : { body: JSON.stringify(data) }) })
 export const exchangesApi = {

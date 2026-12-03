@@ -10,7 +10,7 @@ export const notificationFilters = [
 export function notificationIcon(type: string) {
   switch (type) {
     case 'ORDER_STATUS_CHANGED': return 'task_alt'
-    case 'PAYMENT_CONFIRMED': case 'DEBT_PAYMENT_CONFIRMED': return 'payments'
+    case 'PAYMENT_CONFIRMED': case 'DEBT_PAYMENT_CONFIRMED': case 'EXCHANGE_PAYMENT_REQUIRED': return 'payments'
     case 'PAYMENT_FAILED': case 'DELIVERY_FAILED': return 'error_outline'
     case 'RETURN_REQUESTED': case 'RETURN_RESULT': return 'assignment_return'
     case 'REFUND_REQUESTED': case 'REFUND_RESULT': return 'currency_exchange'

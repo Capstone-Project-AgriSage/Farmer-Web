@@ -19,7 +19,9 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const status = ENTRY_STATUS[entry.status] ?? { label: entry.status, tone: 'neutral' as const }
+  const base = ENTRY_STATUS[entry.status] ?? { label: entry.status, tone: 'neutral' as const }
+  // The server also says PARTIALLY_PAID when only a return or a reduction lowered the balance; do not claim a payment.
+  const status = entry.status === 'PARTIALLY_PAID' && entry.totalPaid === 0 ? { label: 'Đã giảm một phần', tone: base.tone } : base
   const isDisputed = entry.status === 'DISPUTED'
   const isClosed = entry.status === 'PAID' || entry.status === 'CANCELLED'
 

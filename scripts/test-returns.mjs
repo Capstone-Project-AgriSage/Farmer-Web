@@ -147,6 +147,14 @@ try {
   pass('past 30 days: the store reason is shown and no request can start')
   await closed.context.close()
 
+  const lockReason = 'Đơn này đã đổi hàng (TH-9). Hàng mới nằm ở đơn thay thế DH-09; muốn trả hoặc đổi tiếp, vui lòng làm trên đơn đó.'
+  const exchanged = await fixture({ source: { ...source, returnBlockedReason: lockReason, replacementOrderId: otherOrder, replacementOrderNumber: 'DH-09', items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
+  await exchanged.page.getByText(lockReason, { exact: false }).waitFor()
+  assert.equal(await exchanged.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
+  assert.equal(await exchanged.page.getByRole('link', { name: 'Mở đơn thay thế DH-09' }).getAttribute('href'), `/orders/${otherOrder}`)
+  pass('an exchanged order locks returns and links to the replacement order')
+  await exchanged.context.close()
+
   const fraction = await fixture({ source: { ...source, items: source.items.map(i => ({ ...i, returnableBaseQuantity: 60, sources: [{ ...i.sources[0], returnableBaseQuantity: 30 }, { ...i.sources[1], returnableBaseQuantity: 30 }] })) } })
   const fractionForm = await createForm(fraction)
   await fractionForm.getByText('Số Bao 25 kg muốn trả (tối đa 2)', { exact: true }).waitFor()

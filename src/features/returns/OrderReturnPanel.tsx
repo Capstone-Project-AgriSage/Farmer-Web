@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type ReturnCollection, type CreateReturn } from '../../api/returnsApi'
 import { catalogApi } from '../../api/catalogApi'
 import type { DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
@@ -102,7 +103,7 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   const available = source?.items.some(i => maxUnits(i) > 0)
   return <section className="mt-8 space-y-4 rounded-2xl border border-brand-dark/15 bg-white p-5 md:p-7">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Trả hàng</h2><p className="mt-1 text-sm text-text-secondary">Gửi yêu cầu, theo dõi lấy hàng, kiểm tra và hoàn tiền.</p></div>{completed && canCreate && <button type="button" disabled={busy || loading || !available} onClick={() => { setCreating(true); setSelected(null); setError('') }} className="rounded-full border border-brand-dark/30 px-4 py-2 disabled:opacity-50">Yêu cầu trả hàng</button>}</div>
-    {completed && source && !available && <p role="status" className="text-sm text-text-secondary">{source.returnBlockedReason || 'Đơn hàng không còn số lượng đủ điều kiện trả.'}</p>}
+    {completed && source && !available && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{source.returnBlockedReason || 'Đơn hàng không còn số lượng đủ điều kiện trả.'}{source.replacementOrderId && <> <Link className="underline" to={`/orders/${source.replacementOrderId}`}>Mở đơn thay thế {source.replacementOrderNumber}</Link></>}</p>}
     {error && !creating && !selected && <p role="alert" className="text-sm text-red-800">{error} <button type="button" className="underline" onClick={refresh}>Tải lại</button></p>}
     {loading && <p role="status" className="text-sm text-text-secondary">Đang tải trả hàng…</p>}
     {list.map(item => <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)} className="flex w-full flex-wrap justify-between gap-2 rounded-xl border p-4 text-left hover:bg-emerald-50"><span className="font-medium">{item.returnNumber}</span><span>{returnStatus[item.status] ?? item.status}</span></button>)}

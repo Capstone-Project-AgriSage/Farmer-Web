@@ -158,7 +158,12 @@ export default function PaymentMethodSelector({
                 )}
                 {creditState !== 'loading' && !creditActive && (
                   <p className="mt-2 text-[11px] text-rose-600">
-                    * Bác chưa được cấp hạn mức mua chịu. Liên hệ {STORE.shortName} để được cấp.
+                    {/* A paused or locked profile is not the same as never having been given one. */}
+                    {credit?.status?.toUpperCase() === 'SUSPENDED'
+                      ? `* Mua chịu của bác đang tạm dừng. Liên hệ ${STORE.shortName} để mở lại; trong lúc chờ bác vẫn thanh toán ngay được.`
+                      : credit?.status?.toUpperCase() === 'BLOCKED'
+                        ? `* Mua chịu của bác đã bị khóa. Liên hệ ${STORE.shortName} để được hỗ trợ.`
+                        : `* Bác chưa được cấp hạn mức mua chịu. Liên hệ ${STORE.shortName} để được cấp.`}
                   </p>
                 )}
                 {creditActive && credit && (

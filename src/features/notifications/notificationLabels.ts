@@ -25,6 +25,20 @@ export function notificationIcon(type: string) {
     default: return 'notifications'
   }
 }
+export type NotificationTone = 'success' | 'danger' | 'warning' | 'info'
+
+/** How a notification should read at a glance: done, went wrong, needs attention soon, or just news. */
+export function notificationTone(type: string): NotificationTone {
+  switch (type) {
+    case 'PAYMENT_CONFIRMED': case 'DEBT_PAYMENT_CONFIRMED': case 'DELIVERY_COMPLETED':
+    case 'DEBT_REDUCED': case 'DEBT_CANCELLED': case 'DEBT_DISPUTE_RESOLVED': case 'AI_DIAGNOSIS_COMPLETED': return 'success'
+    case 'PAYMENT_FAILED': case 'DELIVERY_FAILED': case 'DEBT_OVERDUE': case 'OUT_OF_STOCK': return 'danger'
+    case 'DEBT_CREATED': case 'DEBT_DUE_SOON': case 'DEBT_DISPUTED': case 'DELIVERY_PARTIAL':
+    case 'EXCHANGE_PAYMENT_REQUIRED': case 'EXPIRY_WARNING': case 'LOW_STOCK': return 'warning'
+    default: return 'info'
+  }
+}
+
 export function notificationTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('vi-VN', {

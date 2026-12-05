@@ -28,6 +28,7 @@ export default function CheckoutPage() {
   const [addressErrors, setAddressErrors] = useState<AddressFormErrors>({})
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('payos')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const addressFormRef = useRef<HTMLDivElement>(null)
 
   // The API has no shipping fee: the order total is the sum of its lines, and the store delivers online orders for free.
@@ -48,8 +49,9 @@ export default function CheckoutPage() {
       addressFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       return
     }
-    
+
     setIsSubmitting(true)
+    setSubmitError(null)
     try {
       const payload: any = {
         source: 'FARMER_WEB',
@@ -79,21 +81,23 @@ export default function CheckoutPage() {
         try {
           await startPayosPayment(order.id)
           return
-        } catch (payErr: any) {
+        } catch (payErr) {
           console.error('PayOS Error:', payErr)
-          alert('Đơn hàng đã được tạo nhưng chưa mở được cổng thanh toán payOS. Bác có thể thanh toán lại trong Chi tiết đơn hàng.')
+          // The order exists: the success page says payment did not open and links to paying again.
+          navigate(`/order-success?orderId=${order.id}&payment=failed`)
+          return
         }
-      } 
-      
+      }
+
       navigate(`/order-success?orderId=${order.id}`)
     } catch (err) {
       console.error(err)
       if (err instanceof ApiError && /credit refused/i.test(err.detail ?? '')) {
-        alert('Bác chưa đủ điều kiện mua chịu (hết hạn mức hoặc chưa có hồ sơ tín dụng). Vui lòng chọn thanh toán payOS.')
+        setSubmitError('Bác chưa đủ điều kiện mua chịu (hết hạn mức hoặc chưa có hồ sơ tín dụng). Bác chọn thanh toán payOS nhé.')
       } else if (err instanceof ApiError && /empty/i.test(err.detail ?? '')) {
-        alert('Giỏ hàng trống. Vui lòng thêm sản phẩm vào giỏ trước khi thanh toán.')
+        setSubmitError('Giỏ hàng đang trống. Bác thêm sản phẩm vào giỏ trước khi thanh toán.')
       } else {
-        alert(describeApiError(err, 'Có lỗi xảy ra khi tạo đơn hàng. Vui lòng thử lại.'))
+        setSubmitError(describeApiError(err, 'Có lỗi xảy ra khi tạo đơn hàng. Bác thử lại nhé.'))
       }
     } finally {
       setIsSubmitting(false)
@@ -136,7 +140,10 @@ export default function CheckoutPage() {
             <ShippingMethodSelector />
             <PaymentMethodSelector
               paymentMethod={paymentMethod}
-              onPaymentMethodChange={setPaymentMethod}
+              onPaymentMethodChange={(method) => {
+                setPaymentMethod(method)
+                setSubmitError(null)
+              }}
               total={total}
             />
           </div>
@@ -149,6 +156,7 @@ export default function CheckoutPage() {
             onConfirm={handleConfirm}
             isSubmitting={isSubmitting}
             canConfirm={canConfirm}
+            error={submitError}
           />
         </div>
       </div>

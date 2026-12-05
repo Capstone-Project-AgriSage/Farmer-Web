@@ -7,6 +7,7 @@ import { usePermissions } from '../../context/PermissionContext'
 import { startPayosPayment } from '../checkout/payos'
 import PickupProgress from '../returns/PickupProgress'
 import ExchangeRequestForm from './ExchangeRequestForm'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { maxUnits } from '../returns/returnUnits'
 const addressText = (a: DeliveryAddressResponse) => [a.addressLine, a.ward, a.district, a.province].filter(Boolean).join(', ')
 const money = (v: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v)
@@ -16,7 +17,7 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
  const { hasPermission } = usePermissions()
  const [page, setPage] = useState(1); const [list, setList] = useState<ExchangePage | null>(null)
  const [selected, setSelected] = useState<Exchange | null>(null); const [creating, setCreating] = useState(false)
- const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [cancelReason, setCancelReason] = useState('')
+ const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [cancelReason, setCancelReason] = useState(''); const [confirmCancel, setConfirmCancel] = useState(false)
  const [eligibility, setEligibility] = useState<Exchangeable | null>(null)
  const [paying, setPaying] = useState(false), [payError, setPayError] = useState('')
  const read = hasPermission('MY_EXCHANGES.READ')
@@ -35,11 +36,11 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
   return () => { active = false }
  }, [orderId, page, read])
  const open = async (id: string) => { setBusy(true); setError(''); try { setSelected(await exchangesApi.get(id)); await load() } catch(e) { setError(e instanceof Error ? e.message : 'Không tải được yêu cầu') } finally { setBusy(false) } }
+ // Runs from the confirm dialog; a failure is thrown so the dialog shows it and stays open.
  const cancel = async () => {
-  if (!selected || !cancelReason.trim() || !window.confirm('Bác xác nhận hủy yêu cầu đổi hàng này?')) return
-  setBusy(true); setError('')
-  try { setSelected(await exchangesApi.action(selected.id, 'cancel', cancelReason.trim())); setCancelReason(''); await load(); onChanged?.() }
-  catch(e) { setError(e instanceof Error ? e.message : 'Không hủy được yêu cầu') } finally { setBusy(false) }
+  if (!selected) return
+  const updated = await exchangesApi.action(selected.id, 'cancel', cancelReason.trim())
+  setConfirmCancel(false); setSelected(updated); setCancelReason(''); await load(); onChanged?.()
  }
  // Exchange at home, dearer goods: the difference is paid on the replacement order, like an online order.
  const payDifference = async (replacementOrderId: string) => {
@@ -82,7 +83,11 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
    </div>}
    {selected.replacementOrderId && <Link to={`/orders/${selected.replacementOrderId}`} className="underline">Xem đơn thay thế {selected.replacementOrderNumber}</Link>}
    <ol className="space-y-2 text-sm">{selected.history.map((h,n) => <li key={n}>{new Date(h.occurredAt).toLocaleString('vi-VN')} · {history[h.action] ?? 'Cập nhật yêu cầu'}{h.reason && ` · ${h.reason}`}</li>)}</ol>
-   {selected.status === 'REQUESTED' && hasPermission('MY_EXCHANGES.CANCEL') && <div className="space-y-2"><label className="block">Lý do hủy<input className="border rounded-lg px-3 py-2 w-full" maxLength={1000} value={cancelReason} onChange={e => setCancelReason(e.target.value)} disabled={busy} /></label><button type="button" className="text-red-800 border rounded-full px-4 py-2 disabled:opacity-50" disabled={busy || !cancelReason.trim()} onClick={cancel}>Hủy yêu cầu đổi</button></div>}
+   {selected.status === 'REQUESTED' && hasPermission('MY_EXCHANGES.CANCEL') && <div className="space-y-2"><label className="block">Lý do hủy<input className="border rounded-lg px-3 py-2 w-full" maxLength={1000} value={cancelReason} onChange={e => setCancelReason(e.target.value)} disabled={busy} /></label><button type="button" className="text-red-800 border rounded-full px-4 py-2 disabled:opacity-50" disabled={busy || !cancelReason.trim()} onClick={() => setConfirmCancel(true)}>Hủy yêu cầu đổi</button></div>}
+   {confirmCancel && selected.status === 'REQUESTED' && <ConfirmDialog title="Hủy yêu cầu đổi hàng?" icon="cancel" danger confirmLabel="Hủy yêu cầu" busyLabel="Đang hủy…" cancelLabel="Giữ yêu cầu" onConfirm={cancel} onClose={() => setConfirmCancel(false)} describeError={e => describeApiError(e, 'Không hủy được yêu cầu.')}>
+    <div className="rounded-xl bg-brand-light px-4 py-3 text-text-primary"><p className="font-medium">{selected.return.returnNumber}</p><p className="mt-0.5 text-sm text-text-secondary">Lý do hủy: {cancelReason.trim()}</p></div>
+    <p>Cửa hàng sẽ không thu hồi hàng cũ và không giao hàng mới cho yêu cầu này. Nếu vẫn muốn đổi, bác gửi yêu cầu mới khi đơn còn trong hạn đổi.</p>
+   </ConfirmDialog>}
   </div>}
  </section>
 }

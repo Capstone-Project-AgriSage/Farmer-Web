@@ -9,6 +9,7 @@ import { describeApiError } from '../../api/client'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import type { OrderListItem } from '../../api/types'
 import { ORDER_STATUS, TONE_CLASSES, labelOf } from './orderLabels'
+import CancelOrderDialog from './components/CancelOrderDialog'
 
 const PAGE_SIZE = 10
 
@@ -24,6 +25,7 @@ export default function OrdersPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
+  const [cancelTarget, setCancelTarget] = useState<OrderListItem | null>(null)
 
   useEffect(() => {
     fetchOrders(page)
@@ -55,17 +57,15 @@ export default function OrdersPage() {
     setTimeout(() => setNotification(null), 4000)
   }
 
-  const handleCancelOrder = async (order: OrderListItem) => {
-    if (!hasPermission('MY_ORDERS.CANCEL')) return
-    if (confirm('Bác có chắc chắn muốn hủy đơn hàng này không?')) {
-      try {
-        await ordersApi.cancelOrder(order.id, 'Người dùng hủy')
-        showNotification(`Đã hủy đơn hàng ${order.orderNumber} thành công.`)
-        fetchOrders(page)
-      } catch (err) {
-        showNotification(describeApiError(err, 'Lỗi hủy đơn hàng'))
-      }
-    }
+  const handleCancelOrder = (order: OrderListItem) => {
+    if (hasPermission('MY_ORDERS.CANCEL')) setCancelTarget(order)
+  }
+
+  const handleCancelled = () => {
+    if (!cancelTarget) return
+    showNotification(`Đã hủy đơn hàng ${cancelTarget.orderNumber}.`)
+    setCancelTarget(null)
+    fetchOrders(page)
   }
 
   const pageButton = 'focus-ring w-11 h-11 flex items-center justify-center rounded-full border border-brand-dark/25 text-text-primary hover:border-brand-dark/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors'
@@ -82,6 +82,8 @@ export default function OrdersPage() {
           <span className="text-[15px]">{notification}</span>
         </div>
       )}
+
+      {cancelTarget && <CancelOrderDialog order={cancelTarget} onClose={() => setCancelTarget(null)} onCancelled={handleCancelled} />}
 
       <div className="max-w-5xl mx-auto px-6 lg:px-8 py-10 md:py-14">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">

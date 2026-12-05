@@ -13,6 +13,7 @@ import { usePermissions } from '../../context/PermissionContext'
 import type { MyDelivery, OrderPaymentSummary, OrderResponse } from '../../api/types'
 import OrderPaymentPanel from './components/OrderPaymentPanel'
 import OrderProgress from './components/OrderProgress'
+import CancelOrderDialog from './components/CancelOrderDialog'
 
 // Leaflet is loaded only for a delivery that is on its way (F2.8).
 const DriverTrackingCard = lazy(() => import('./components/DriverTrackingCard'))
@@ -47,6 +48,7 @@ export default function OrderDetailPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
 
   useEffect(() => {
     if (orderId) {
@@ -106,17 +108,14 @@ export default function OrderDetailPage() {
     setTimeout(() => setNotification(null), 4000)
   }
 
-  const handleCancelOrder = async () => {
-    if (!hasPermission('MY_ORDERS.CANCEL')) return
-    if (confirm('Bác có chắc chắn muốn hủy đơn hàng này không?')) {
-      try {
-        await ordersApi.cancelOrder(order.id, 'Người dùng hủy')
-        showNotification(`Đã hủy đơn hàng ${order.orderNumber} thành công.`)
-        fetchOrder()
-      } catch (err) {
-        showNotification(describeApiError(err, 'Lỗi hủy đơn hàng'))
-      }
-    }
+  const handleCancelOrder = () => {
+    if (hasPermission('MY_ORDERS.CANCEL')) setCancelOpen(true)
+  }
+
+  const handleCancelled = () => {
+    setCancelOpen(false)
+    showNotification(`Đã hủy đơn hàng ${order.orderNumber}.`)
+    fetchOrder()
   }
 
   const status = labelOf(ORDER_STATUS, order.status)
@@ -142,6 +141,14 @@ export default function OrderDetailPage() {
           </span>
           <span className="text-[15px]">{notification}</span>
         </div>
+      )}
+
+      {cancelOpen && (
+        <CancelOrderDialog
+          order={{ id: order.id, orderNumber: order.orderNumber, totalAmount: order.totalAmount, settlementType: order.settlementType, itemCount: order.items.length }}
+          onClose={() => setCancelOpen(false)}
+          onCancelled={handleCancelled}
+        />
       )}
 
       <div className="max-w-[1240px] mx-auto px-6 lg:px-8 py-10 md:py-14">

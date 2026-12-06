@@ -4,6 +4,7 @@ import { ordersApi } from '../../api/ordersApi'
 import { startPayosPayment } from './payos'
 import { ApiError, describeApiError } from '../../api/client'
 import { useCart } from '../../context/CartContext'
+import { isShortOfStock } from '../../api/types'
 import { usePermissions } from '../../context/PermissionContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import CheckoutStepper from './components/CheckoutStepper'
@@ -34,7 +35,13 @@ export default function CheckoutPage() {
   // The API has no shipping fee: the order total is the sum of its lines, and the store delivers online orders for free.
   const shippingFee = 0
   const total = subtotal + shippingFee
-  const canConfirm = items.length > 0 && !isLoading && hasPermission('MY_ORDERS.CHECKOUT')
+  // The server refuses a line it cannot sell or that the stock cannot cover (2026-12-06): fix the cart first.
+  const blockedNotice = items.some((item) => !item.isAvailable)
+    ? 'Có sản phẩm không còn đặt được. Vui lòng xóa trong giỏ hàng.'
+    : items.some(isShortOfStock)
+      ? 'Cửa hàng không đủ hàng cho một số sản phẩm. Vui lòng giảm số lượng trong giỏ hàng.'
+      : null
+  const canConfirm = items.length > 0 && !isLoading && !blockedNotice && hasPermission('MY_ORDERS.CHECKOUT')
     && hasPermission(paymentMethod === 'payos' ? 'MY_PAYMENTS.CREATE' : 'MY_CREDIT.READ')
 
   const handleAddressChange = (field: keyof AddressFormValues, value: string) => {
@@ -156,7 +163,7 @@ export default function CheckoutPage() {
             onConfirm={handleConfirm}
             isSubmitting={isSubmitting}
             canConfirm={canConfirm}
-            error={submitError}
+            error={submitError ?? blockedNotice}
           />
         </div>
       </div>

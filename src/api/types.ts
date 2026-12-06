@@ -44,7 +44,15 @@ export interface CartItem {
   lineTotalAmount: number | null;
   isAvailable: boolean;
   unavailableReason: 'NOT_SELLABLE' | 'NO_PRICE' | null;
+  // Stock of an available line (2026-12-06); null for an unavailable line or an older API. Nothing is reserved.
+  stockStatus?: 'ENOUGH' | 'NOT_ENOUGH' | 'OUT_OF_STOCK' | null;
+  // The server's Vietnamese note for a short line, e.g. "Cửa hàng chỉ còn đủ 2 Hộp 6 chai."
+  stockNote?: string | null;
 }
+
+// An available line the store cannot cover: checkout refuses it until it is lowered or removed.
+export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus'>): boolean =>
+  item.isAvailable && item.stockStatus != null && item.stockStatus !== 'ENOUGH'
 
 export interface Cart {
   id: string | null;

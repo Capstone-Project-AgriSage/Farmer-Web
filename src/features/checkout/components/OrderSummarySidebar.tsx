@@ -117,7 +117,7 @@ export default function OrderSummarySidebar({
             </span>
           )}
         </button></PermissionAction>}
-        {!canConfirm && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
+        {!canConfirm && !error && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
         <div className="space-y-2 pt-2 border-t border-brand-dark/10 text-[11px] text-brand-dark/60">
           <div className="flex items-start gap-2">
             <span className="material-symbols-outlined text-[15px] text-brand-green flex-shrink-0 mt-0.5">

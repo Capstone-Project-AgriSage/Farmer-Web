@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { cartApi, type AddToCartRequest } from '../api/cartApi'
 import { ApiError, describeApiError } from '../api/client'
 import type { Cart, CartItem } from '../api/types'
+import { undoSteps } from './cartPlan'
 import { useAuth } from './AuthContext'
 import { usePermissions } from './PermissionContext'
 
@@ -13,6 +14,8 @@ interface CartContextValue {
   isLoading: boolean
   /** Resolves to true when the server accepted the line. */
   addToCart: (request: AddToCartRequest, productName: string) => Promise<boolean>
+  /** Adds every line or none: a refused line puts the lines already added back. Resolves to true when all were added. */
+  addPlanToCart: (lines: AddToCartRequest[], productName: string) => Promise<boolean>
   updateQuantity: (itemId: string, quantity: number) => Promise<void>
   removeFromCart: (itemId: string) => Promise<void>
   clearCart: () => Promise<void>
@@ -101,6 +104,75 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const addPlanToCart = async (lines: AddToCartRequest[], productName: string) => {
+    if (lines.length <= 1) return lines.length === 1 ? addToCart(lines[0], productName) : false
+    if (!isAuthenticated) {
+      showToast('Bác vui lòng đăng nhập để mua hàng.')
+      return false
+    }
+    if (!hasPermission('MY_CART.ADD_ITEM')) {
+      showToast('Bác chưa được cấp quyền thêm sản phẩm vào giỏ hàng.')
+      return false
+    }
+    const token = localStorage.getItem('agrisage.farmer_token')
+    const version = ++requestVersion.current
+    const stale = () => version !== requestVersion.current || token !== localStorage.getItem('agrisage.farmer_token')
+    setIsLoading(true)
+    try {
+      let before: Cart
+      try {
+        before = await cartApi.getCart()
+      } catch (err) {
+        if (!stale()) showToast(cartErrorMessage(err, 'Không thêm được vào giỏ hàng'))
+        return false
+      }
+      let current = before
+      const added: AddToCartRequest[] = []
+      let refused: unknown = null
+      for (const line of lines) {
+        try {
+          current = await cartApi.addItem(line)
+          added.push(line)
+        } catch (err) {
+          refused = err
+          break
+        }
+      }
+      if (refused === null) {
+        if (stale()) return false
+        setCart(current)
+        showToast(`Đã thêm "${productName}" vào giỏ hàng`)
+        return true
+      }
+
+      let undone = true
+      for (const step of undoSteps(before, current, added)) {
+        try {
+          current = step.kind === 'remove'
+            ? await cartApi.removeItem(step.itemId)
+            : await cartApi.updateItemQuantity(step.itemId, step.quantity)
+        } catch {
+          undone = false
+          break
+        }
+      }
+      try {
+        current = await cartApi.getCart()
+      } catch {
+        // Keep the last cart a request returned.
+      }
+      if (stale()) return false
+      setCart(current)
+      const reason = cartErrorMessage(refused, 'Không thêm được vào giỏ hàng')
+      showToast(undone
+        ? `Chưa thêm "${productName}" vào giỏ hàng: ${reason}`
+        : `Chỉ thêm được một phần "${productName}": ${reason} Bác xem lại giỏ hàng.`)
+      return false
+    } finally {
+      if (version === requestVersion.current) setIsLoading(false)
+    }
+  }
+
   const updateQuantity = async (itemId: string, quantity: number) => {
     if (!hasPermission('MY_CART.UPDATE')) return
     const token = localStorage.getItem('agrisage.farmer_token')
@@ -164,6 +236,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         toastMessage,
         isLoading,
         addToCart,
+        addPlanToCart,
         updateQuantity,
         removeFromCart,
         clearCart,

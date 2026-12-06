@@ -94,7 +94,7 @@ async function fixture({ signedIn = true, permissions = FARMER, viewport = { wid
   const context = await browser.newContext({ viewport })
   if (signedIn) await context.addInitScript(() => localStorage.setItem('agrisage.farmer_token', 'advisory.test.jwt'))
   if (lastCrop) await context.addInitScript((code) => localStorage.setItem('agrisage.last_crop', code), lastCrop)
-  const state = { requests: [], answer: (body) => answerOf(body), problemError: null, recommendError: null, cartError: false }
+  const state = { requests: [], answer: (body) => answerOf(body), problemError: null, recommendError: null, cartError: false, refusePackaging: null, cart: [] }
   await context.route('**/api/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -122,11 +122,26 @@ async function fixture({ signedIn = true, permissions = FARMER, viewport = { wid
       if (state.recommendError) return json({ title: 'Not Found', status: 404 }, 404)
       return json(state.answer(body))
     }
+    // A cart kept in `state.cart` like the server's: one line per product and packaging, adding sums the quantity.
+    const cartOf = () => ({ id: state.cart.length ? 'cart1' : null, priceListId: 'pl1', subtotalAmount: state.cart.reduce((sum, l) => sum + 85000 * l.quantity, 0),
+      items: state.cart.map((l) => ({ ...l, productName: 'Tilt Super 300EC', packagingName: l.productPackagingId, sku: 'SKU', isAvailable: true, unitPrice: 85000, lineTotalAmount: 85000 * l.quantity })) })
     if (path === '/api/me/cart/items' && request.method() === 'POST') {
-      if (state.cartError) return json({ title: 'Unprocessable', status: 422, detail: 'Không thêm được.' }, 422)
-      return json({ id: 'cart1', items: [{ id: 'l1', storeProductId: body.storeProductId, productPackagingId: body.productPackagingId, quantity: body.quantity, productName: 'Tilt Super 300EC', packagingName: 'Chai 100 ml', sku: 'SKU', isAvailable: true, unitPrice: 85000, lineTotal: 85000 * body.quantity }], subtotalAmount: 85000 * body.quantity, priceListId: 'pl1' })
+      if (state.cartError || state.refusePackaging === body.productPackagingId) return json({ title: 'Unprocessable', status: 422, detail: 'Không thêm được.' }, 422)
+      const line = state.cart.find((l) => l.storeProductId === body.storeProductId && l.productPackagingId === body.productPackagingId)
+      if (line) line.quantity += body.quantity
+      else state.cart.push({ id: 'l' + (state.cart.length + 1), storeProductId: body.storeProductId, productPackagingId: body.productPackagingId, quantity: body.quantity })
+      return json(cartOf())
     }
-    if (path === '/api/me/cart') return json({ id: null, items: [], subtotalAmount: 0, priceListId: null })
+    const itemMatch = path.match(/^\/api\/me\/cart\/items\/([^/]+)$/)
+    if (itemMatch && request.method() === 'PUT') {
+      state.cart.find((l) => l.id === itemMatch[1]).quantity = body.quantity
+      return json(cartOf())
+    }
+    if (itemMatch && request.method() === 'DELETE') {
+      state.cart = state.cart.filter((l) => l.id !== itemMatch[1])
+      return json(cartOf())
+    }
+    if (path === '/api/me/cart') return json(cartOf())
     const caseMatch = path.match(/^\/api\/me\/diagnosis-cases\/([^/]+)$/)
     if (caseMatch) return cases[caseMatch[1]] ? json(cases[caseMatch[1]]) : json({ title: 'Not Found', status: 404 }, 404)
     if (path === '/api/me/diagnosis-cases') return json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
@@ -369,6 +384,40 @@ try {
     await page.getByTestId('advisory-add-sp1').click()
     await page.getByText('Không thêm được.').first().waitFor()
     assert.equal(await page.getByText('Đã thêm "Tilt Super 300EC"').count(), 0)
+    await context.close()
+  })
+
+  await check('a plan of several packagings goes in whole or not at all: a refused line puts the cart back', async () => {
+    const { context, page, state } = await fixture()
+    const twoLines = { baseQuantity: 7, totalAmount: 595000, lines: [
+      { productPackagingId: 'pk1', packagingName: 'Chai 100 ml', quantity: 2, unitPrice: 85000, lineAmount: 170000 },
+      { productPackagingId: 'pk2', packagingName: 'Chai 500 ml', quantity: 1, unitPrice: 425000, lineAmount: 425000 },
+    ] }
+    state.answer = (body) => answerOf(body, { protection: [productOf('sp1', 'Tilt Super 300EC', { plan: body.areaSqm ? twoLines : null })] })
+    state.cart = [{ id: 'l1', storeProductId: 'sp1', productPackagingId: 'pk1', quantity: 1 }, { id: 'l2', storeProductId: 'sp9', productPackagingId: 'pk9', quantity: 4 }]
+    state.refusePackaging = 'pk2'
+    await page.goto(base + PROBLEM)
+    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-apply').click()
+    await page.getByTestId('advisory-add-sp1').click()
+    await page.getByText('Chưa thêm "Tilt Super 300EC" vào giỏ hàng: Không thêm được.').waitFor()
+    assert.deepEqual(state.cart.map((l) => [l.productPackagingId, l.quantity]), [['pk1', 1], ['pk9', 4]])
+    const puts = state.requests.filter((r) => r.method === 'PUT')
+    assert.deepEqual(puts.map((r) => [r.path, r.body]), [['/api/me/cart/items/l1', { quantity: 1 }]])
+
+    state.cart = []
+    state.refusePackaging = null
+    await page.getByTestId('advisory-add-sp1').click()
+    await page.getByText('Đã thêm "Tilt Super 300EC" vào giỏ hàng').waitFor()
+    assert.deepEqual(state.cart.map((l) => [l.productPackagingId, l.quantity]), [['pk1', 2], ['pk2', 1]])
+
+    state.cart = []
+    state.refusePackaging = 'pk2'
+    const deletesBefore = state.requests.filter((r) => r.method === 'DELETE').length
+    await page.getByTestId('advisory-add-sp1').click()
+    await page.getByText('Chưa thêm "Tilt Super 300EC" vào giỏ hàng').waitFor()
+    assert.deepEqual(state.cart, [])
+    assert.equal(state.requests.filter((r) => r.method === 'DELETE').length, deletesBefore + 1)
     await context.close()
   })
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { DiagnosisResult, MyDiagnosisCase } from '../../../api/types'
-import { certaintyHeading, diseaseDisplayName, isWaiting, treatmentTypeLabel } from '../model'
-import { caseCrop } from '../crops'
+import { certaintyHeading, diseaseDisplayName, isNotRecognized, isWaiting, treatmentTypeLabel } from '../model'
+import { caseCrop, leafOf } from '../crops'
 
 interface DiagnosisResultCardProps {
   diagnosisCase: MyDiagnosisCase
@@ -35,12 +35,16 @@ const solidButton =
   'focus-ring inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-brand-dark text-white hover:bg-brand-green text-[15px] transition-colors disabled:opacity-70 disabled:cursor-not-allowed'
 
 /** The AI result (or an old store-confirmed result): disease, how sure, what to do. Never a probability (D8). */
-function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResult; previewUrl: string | null; onNewPhoto: () => void }) {
+function ResultBody({ result, previewUrl, onNewPhoto, cropType }: { result: DiagnosisResult; previewUrl: string | null; onNewPhoto: () => void; cropType?: string }) {
   const d = result.disease
   const uncertain = result.certainty === 'UNCERTAIN'
   const fromAi = result.certainty !== 'VERIFIED'
   const healthy = d.isHealthy && !uncertain
   const name = diseaseDisplayName(d.code, d.name)
+  // D20: a photo the AI did not recognise names no disease; a close second disease is named as "A hoặc B".
+  const unknown = isNotRecognized(result)
+  const alternative = result.alternative ? diseaseDisplayName(result.alternative.code, result.alternative.name) : null
+  const part = leafOf(cropType)
   const treatments = [...result.treatments].sort((a, b) => a.rankOrder - b.rankOrder)
   const noContent = !has(d.symptoms) && !has(d.prevention) && treatments.length === 0
   const tone = healthy ? 'text-status-success' : 'text-status-warning'
@@ -54,12 +58,12 @@ function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResul
         <div className="min-w-0">
           <p className={`flex items-center gap-1.5 text-[15px] font-medium ${tone}`} data-testid="diagnosis-certainty">
             <Icon name={uncertain ? 'help' : healthy ? 'check_circle' : fromAi ? 'psychology' : 'verified'} />
-            {certaintyHeading(result.certainty)}
+            {certaintyHeading(result.certainty, unknown)}
           </p>
           <p className="mt-1 text-[length:var(--type-h2)] leading-[var(--type-h2-lh)] font-light tracking-tight text-text-primary" data-testid="diagnosis-disease">
-            {name}
+            {unknown ? 'Chưa xác định được bệnh' : alternative ? `${name} hoặc ${alternative}` : name}
           </p>
-          {d.name && d.name !== name && <p className="mt-1 text-[15px] italic text-text-secondary">{d.name}</p>}
+          {!unknown && !alternative && d.name && d.name !== name && <p className="mt-1 text-[15px] italic text-text-secondary">{d.name}</p>}
           {healthy && <p className="mt-2 text-[15px] md:text-base text-status-success">Cây không có dấu hiệu bệnh.</p>}
           {fromAi && <p className="mt-2 text-[15px] text-text-secondary">Kết quả do AI dự đoán từ ảnh, có thể chưa chính xác.</p>}
         </div>
@@ -73,7 +77,11 @@ function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResul
               Nên chụp lại hoặc hỏi cửa hàng
             </p>
             <p className="mt-2 text-[15px] md:text-base text-text-primary leading-relaxed">
-              AI chưa chắc đây là bệnh gì nên chưa gợi ý thuốc. Bác chụp lại gần chỗ bị bệnh, đủ sáng, hoặc mang mẫu bệnh đến cửa hàng để được tư vấn.
+              {unknown
+                ? `Ảnh có thể không phải ${part} hoặc chưa đủ rõ. Bác chụp gần một đoạn ${part} có vết bệnh, đủ sáng, hoặc mang mẫu bệnh đến cửa hàng để được tư vấn.`
+                : alternative
+                  ? `AI chưa phân biệt được ${name} hay ${alternative} nên chưa gợi ý thuốc. Bác chụp lại gần chỗ bị bệnh, đủ sáng, hoặc mang mẫu bệnh đến cửa hàng để được tư vấn.`
+                  : 'AI chưa chắc đây là bệnh gì nên chưa gợi ý thuốc. Bác chụp lại gần chỗ bị bệnh, đủ sáng, hoặc mang mẫu bệnh đến cửa hàng để được tư vấn.'}
             </p>
             <button type="button" onClick={onNewPhoto} className={`${solidButton} mt-4`}>
               <Icon name="photo_camera" />
@@ -90,14 +98,14 @@ function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResul
         </section>
       )}
 
-      {has(d.symptoms) && (
+      {!unknown && has(d.symptoms) && (
         <section className="px-5 sm:px-8 py-7 border-t border-brand-dark/15">
-          <SectionLabel>Triệu chứng</SectionLabel>
+          <SectionLabel>{alternative ? `Triệu chứng ${name}` : 'Triệu chứng'}</SectionLabel>
           <p className="text-base text-text-primary leading-relaxed">{d.symptoms}</p>
         </section>
       )}
 
-      {has(d.prevention) && (
+      {!unknown && has(d.prevention) && (
         <section className="px-5 sm:px-8 py-7 border-t border-brand-dark/15">
           <SectionLabel>Cách phòng ngừa</SectionLabel>
           <p className="text-base text-text-primary leading-relaxed">{d.prevention}</p>
@@ -133,7 +141,7 @@ function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResul
         </section>
       )}
 
-      {noContent && !d.isHealthy && (
+      {noContent && !d.isHealthy && !unknown && (
         <section className="px-5 sm:px-8 py-7 border-t border-brand-dark/15">
           <SectionLabel>Cách xử lý</SectionLabel>
           <p className="text-base text-text-secondary">Cửa hàng chưa nhập hướng dẫn cho bệnh này. Bác hỏi cửa hàng để được tư vấn.</p>
@@ -156,7 +164,7 @@ function ResultBody({ result, previewUrl, onNewPhoto }: { result: DiagnosisResul
 export default function DiagnosisResultCard({ diagnosisCase: c, previewUrl, onNewPhoto, onRetry, retrying = false, retryError, headerAction }: DiagnosisResultCardProps) {
   let body: ReactNode
   if (c.result) {
-    body = <ResultBody result={c.result} previewUrl={previewUrl} onNewPhoto={onNewPhoto} />
+    body = <ResultBody result={c.result} previewUrl={previewUrl} onNewPhoto={onNewPhoto} cropType={c.cropType} />
   } else if (c.status === 'INCONCLUSIVE') {
     body = (
       <section className="px-5 sm:px-8 py-7" data-testid="diagnosis-inconclusive">

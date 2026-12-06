@@ -53,6 +53,15 @@ const uncertain = {
   certainty: 'UNCERTAIN', hint: 'RETAKE_PHOTO_OR_ASK_STORE', disease: disease('BACTERIAL_LEAF_BLIGHT', 'Bacterial Leaf Blight'),
   reviewerComment: null, treatments: [cultural], products: [],
 }
+// D20: an object photo (not recognised) and a guess close to a second disease.
+const unknown = {
+  certainty: 'UNCERTAIN', hint: 'PHOTO_NOT_RECOGNIZED', disease: disease('DRAGONFRUIT_ANTHRACNOSE', 'Bệnh thán thư hại thanh long'),
+  reviewerComment: null, treatments: [], products: [],
+}
+const pair = {
+  certainty: 'UNCERTAIN', hint: 'RETAKE_PHOTO_OR_ASK_STORE', disease: disease('BACTERIAL_LEAF_BLIGHT', 'Bacterial Leaf Blight'),
+  alternative: { code: 'BROWN_SPOT', name: 'Brown Spot' }, reviewerComment: null, treatments: [cultural], products: [],
+}
 const verified = {
   certainty: 'VERIFIED', hint: null, disease: disease('SHEATH_BLIGHT', 'Sheath Blight'), reviewerComment: 'Vết vằn điển hình ở bẹ.',
   treatments: [cultural], products: [product],
@@ -68,6 +77,8 @@ const listItem = (c) => ({
   id: c.id, caseNumber: c.caseNumber, status: c.status, submittedAt: c.submittedAt, completedAt: c.completedAt,
   diseaseCode: c.result?.disease.code ?? null, diseaseName: c.result?.disease.name ?? null, certainty: c.result?.certainty ?? null,
   ...(c.cropType ? { cropType: c.cropType, cropName: c.cropName } : {}),
+  ...(c.result?.hint ? { hint: c.result.hint } : {}),
+  ...(c.result?.alternative ? { alternativeDiseaseCode: c.result.alternative.code, alternativeDiseaseName: c.result.alternative.name } : {}),
 })
 
 async function check(name, fn) {
@@ -99,6 +110,8 @@ async function fixture({ signedIn = true, viewport = { width: 1280, height: 900 
     cases: {
       'case-conf': caseOf('case-conf', 'AI_COMPLETED', confident),
       'case-unc1': caseOf('case-unc1', 'AI_COMPLETED', uncertain),
+      'case-unkn': caseOf('case-unkn', 'AI_COMPLETED', unknown, { cropType: 'DRAGON_FRUIT', cropName: 'Thanh long' }),
+      'case-pair': caseOf('case-pair', 'AI_COMPLETED', pair),
       'case-fail': caseOf('case-fail', 'FAILED'),
       'case-ver1': caseOf('case-ver1', 'VERIFIED', verified),
       'case-wait': caseOf('case-wait', 'PROCESSING'),
@@ -282,6 +295,30 @@ try {
     await sendButton(page).waitFor()
     assert.equal(await page.getByTestId('diagnosis-result').count(), 0, 'retake goes back to an empty form')
     assert.equal(await sendButton(page).isDisabled(), true)
+    await context.close()
+  })
+
+  await check('D20: a photo the AI did not recognise names no disease; a close pair reads "A hoặc B"', async () => {
+    const { context, page, state, errors } = await fixture()
+    await page.goto(base + '/ai-doctor/cases/case-unkn')
+    await page.getByTestId('diagnosis-uncertain').waitFor()
+    assert.match(await textOf(page.getByTestId('diagnosis-certainty')), /AI chưa nhận ra ảnh này$/)
+    assert.equal(await textOf(page.getByTestId('diagnosis-disease')), 'Chưa xác định được bệnh')
+    assert.equal(await page.getByText(/thán thư/).count(), 0, 'the guess is not named')
+    assert.equal(await page.getByText('Triệu chứng', { exact: true }).count(), 0)
+    assert.match(await textOf(page.getByTestId('diagnosis-uncertain')), /chụp gần một đoạn cành thanh long/)
+
+    await page.goto(base + '/ai-doctor/cases/case-pair')
+    await page.getByTestId('diagnosis-uncertain').waitFor()
+    assert.equal(await textOf(page.getByTestId('diagnosis-disease')), 'Bạc lá hoặc Đốm nâu')
+    assert.match(await textOf(page.getByTestId('diagnosis-uncertain')), /chưa phân biệt được Bạc lá hay Đốm nâu/)
+    assert.equal(await page.getByTestId('diagnosis-products').count(), 0)
+
+    state.listed.push('case-unkn', 'case-pair')
+    await page.goto(base + '/ai-doctor/history')
+    await page.getByTestId('diagnosis-row-case-unkn').getByText('AI chưa nhận ra ảnh này, nên chụp lại').waitFor()
+    await page.getByTestId('diagnosis-row-case-pair').getByText('Có thể là Bạc lá hoặc Đốm nâu (AI chưa chắc)').waitFor()
+    assert.deepEqual(errors, [])
     await context.close()
   })
 

@@ -5,7 +5,7 @@ import { describeDiagnosisError, diagnosisApi } from '../../api/diagnosisApi'
 import type { DiagnosisCaseStatus, MyDiagnosisCaseListItem } from '../../api/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh'
-import { diseaseDisplayName, formatDiagnosisTime, historyFilters, statusBadgeClass, statusLabel } from './model'
+import { diseaseDisplayName, formatDiagnosisTime, historyFilters, isNotRecognized, statusBadgeClass, statusLabel, uncertainLine } from './model'
 import { caseCrop } from './crops'
 
 const PAGE_SIZE = 20
@@ -14,7 +14,15 @@ function CaseRow({ item }: { item: MyDiagnosisCaseListItem }) {
   const hasDisease = Boolean(item.diseaseCode || item.diseaseName)
   const uncertain = item.certainty === 'UNCERTAIN'
   const name = diseaseDisplayName(item.diseaseCode, item.diseaseName)
-  const title = !hasDisease ? item.caseNumber : uncertain ? `Có thể là ${name} (AI chưa chắc)` : name
+  const unknown = isNotRecognized(item)
+  const alternative = item.alternativeDiseaseCode || item.alternativeDiseaseName
+    ? diseaseDisplayName(item.alternativeDiseaseCode ?? null, item.alternativeDiseaseName ?? null)
+    : null
+  const title = !hasDisease
+    ? item.caseNumber
+    : uncertain
+      ? `${uncertainLine(unknown, name, alternative)}${unknown ? ', nên chụp lại' : ' (AI chưa chắc)'}`
+      : name
   const [icon, tone] = !hasDisease
     ? ['local_florist', 'bg-brand-light text-text-muted']
     : uncertain

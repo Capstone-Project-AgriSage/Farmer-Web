@@ -472,8 +472,10 @@ export interface DiagnosisResult {
   treatments: DiagnosisTreatment[];
   products: DiagnosisProduct[];
   certainty: DiagnosisCertainty;
-  /** RETAKE_PHOTO_OR_ASK_STORE when the AI is not sure. */
+  /** RETAKE_PHOTO_OR_ASK_STORE when the AI is not sure; PHOTO_NOT_RECOGNIZED when it barely leans to any class (D20). */
   hint: string | null;
+  /** A second disease named with an UNCERTAIN guess ("A hoặc B", D20); absent on an older server. */
+  alternative?: { code: string; name: string } | null;
 }
 
 export interface DiagnosisInconclusive {
@@ -509,4 +511,8 @@ export interface MyDiagnosisCaseListItem {
   certainty: DiagnosisCertainty | null;
   cropType?: string;
   cropName?: string;
+  /** As on DiagnosisResult (D20); absent on an older server. */
+  hint?: string | null;
+  alternativeDiseaseCode?: string | null;
+  alternativeDiseaseName?: string | null;
 }

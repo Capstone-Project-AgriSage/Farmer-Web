@@ -16,7 +16,7 @@ export interface ReturnSummary { id: string; orderId: string; returnNumber: stri
 export interface SalesReturn extends ReturnSummary {
   reasonSummary: string | null; totalDebtAdjustment: number
   collection?: ReturnCollection | null
-  items: { id: string; orderItemId: string; inventoryLotId: string; returnedBaseQuantity: number; reasonCode: string; conditionStatus: string; inspectionNote: string | null }[]
+  items: { id: string; orderItemId: string; inventoryLotId: string; returnedBaseQuantity: number; reasonCode: string; conditionStatus: string; inventoryDisposition?: string; inspectionNote: string | null }[]
   refunds: { id: string; amount: number; status: string }[]
 }
 export const returnsApi = {

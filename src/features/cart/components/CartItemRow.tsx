@@ -2,7 +2,7 @@ import PermissionAction from '../../../components/auth/PermissionAction'
 import { Link } from 'react-router-dom'
 import { formatVnd } from '../../../data/format'
 import { PRODUCT_IMAGE_FALLBACK, handleImageError } from '../../../utils/image'
-import type { CartItem } from '../../../api/types'
+import { isShortOfStock, type CartItem } from '../../../api/types'
 
 interface CartItemRowProps {
   item: CartItem
@@ -48,6 +48,11 @@ export default function CartItemRow({ item, alternate, onQuantityChange, onRemov
           <div className="text-xs text-brand-dark/45">
             Quy cách: <span className="text-brand-dark/60">{item.packagingName}</span>
           </div>
+          {isShortOfStock(item) && (
+            <p className="text-xs font-medium text-amber-700" data-testid="cart-item-stock-note">
+              {item.stockNote || 'Cửa hàng không đủ hàng.'}
+            </p>
+          )}
         </div>
       </div>
       <div className="sm:col-span-2 text-left sm:text-center">

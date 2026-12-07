@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type ReturnCollection, type CreateReturn } from '../../api/returnsApi'
+import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type CreateReturn } from '../../api/returnsApi'
 import { catalogApi } from '../../api/catalogApi'
 import type { DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
 import type { Exchangeable } from '../../api/exchangesApi'
@@ -29,7 +29,7 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   const [reasons, setReasons] = useState<Record<string, ReturnReason | ''>>({})
   const [reason, setReason] = useState(''), [cancelReason, setCancelReason] = useState(''), [confirmCancel, setConfirmCancel] = useState(false), [error, setError] = useState('')
   const [units, setUnits] = useState<Record<string, string>>({})
-  const [method, setMethod] = useState<ReturnCollection['method']>('STAFF_PICKUP')
+  const method = 'STAFF_PICKUP' as const
   const { addresses, addressId, setAddressId, error: addressError, loading: addressesLoading } = usePickupAddresses(creating)
   const [address, setAddress] = useState<PickupAddress>(() => pickupAddressFrom(deliveryAddress))
   const canRead = has('MY_RETURNS.READ'), canCreate = has('MY_RETURNS.CREATE')
@@ -130,7 +130,7 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
         })}
         <label className="block space-y-2 text-sm font-medium"><span>Mô tả thêm (bắt buộc nếu chọn lý do khác)</span><textarea maxLength={1000} rows={3} disabled={busy} className={field} value={reason} onChange={e => setReason(e.target.value)} /></label>
         <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách gửi hàng trả</legend>
-          <label className="block space-y-1 text-sm"><span>Hình thức trả hàng</span><select className={field} value={method} onChange={e => setMethod(e.target.value as ReturnCollection['method'])}><option value="STAFF_PICKUP">Nhờ nhân viên đến lấy</option><option value="STORE_DROP_OFF">Tự mang đến cửa hàng</option></select></label>
+          <p className="text-sm">Nhân viên cửa hàng sẽ đến lấy hàng theo địa chỉ bạn chọn. Nếu mang hàng trực tiếp đến quầy, hãy nhờ nhân viên lập phiếu trả từ đơn gốc.</p>
           {method === 'STAFF_PICKUP' && <>
             <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
               hint="Cửa hàng sẽ phân công nhân viên sau khi duyệt. Bạn xem tên và số điện thoại tại chi tiết yêu cầu." />

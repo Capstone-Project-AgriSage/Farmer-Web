@@ -84,7 +84,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     >
       <div className="space-y-5 text-[15px]">
         <div className="p-4 bg-brand-light border border-brand-dark/15 rounded-[var(--radius-surface)] flex justify-between items-center">
-          <span className="text-text-secondary">Tổng dư nợ hiện tại</span>
+          <span className="text-text-secondary">Tổng số tiền còn phải trả</span>
           <span className="text-xl font-medium text-text-primary">{formatVnd(balance)}</span>
         </div>
 

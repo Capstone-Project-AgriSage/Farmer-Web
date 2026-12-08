@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { exchangesApi, type Exchange, type Exchangeable, type ExchangeMethod, type ExchangeRefundBank, type ExchangeRefundMethod, type ExchangeRequest } from '../../api/exchangesApi'
 import { api } from '../../api/client'
 import type { PickupAddress } from '../../api/returnsApi'
@@ -13,7 +13,7 @@ type Replacement = { storeProductId: string; productPackagingId: string; quantit
 const input = 'border border-slate-300 rounded-lg px-3 py-2 w-full bg-white text-slate-900'
 /** FNV-1a of the request: tells a changed request from a retried one without keeping bank details in sessionStorage. */
 const fingerprint = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) + ':' + text.length }
-export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null, orderItems = [] }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; packagingName?: string | null }[] }) {
+export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null, orderItems = [] }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; storeProductId?: string | null; packagingName?: string | null }[] }) {
  const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'
  const [source, setSource] = useState<Exchangeable | null>(null)
  const [quantities, setQuantities] = useState<Record<string, number>>({})
@@ -25,6 +25,24 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
  const [packaging, setPackaging] = useState('')
  const [quantity, setQuantity] = useState(1)
  const [replacements, setReplacements] = useState<Replacement[]>([])
+ const exclusionsFor = useCallback((selectedQuantities: Record<string, number>) => new Set((source?.items ?? []).flatMap(i => {
+  const id = i.storeProductId ?? orderItems.find(original => original.id === i.orderItemId)?.storeProductId
+  return (selectedQuantities[i.orderItemId] ?? 0) > 0 && id ? [id.toLowerCase()] : []
+ })), [source, orderItems])
+ const excludedProducts = useMemo(() => exclusionsFor(quantities), [exclusionsFor, quantities])
+ // An in-flight packaging request must check the latest return selection before restoring its product.
+ const excludedProductsRef = useRef(excludedProducts)
+ useEffect(() => { excludedProductsRef.current = excludedProducts }, [excludedProducts])
+ const changeReturnedQuantity = (orderItemId: string, units: number) => {
+  const next = { ...quantities, [orderItemId]: units }
+  const excluded = exclusionsFor(next)
+  excludedProductsRef.current = excluded
+  setQuantities(next)
+  setReplacements(lines => lines.filter(i => !excluded.has(i.storeProductId.toLowerCase())))
+  if (product && excluded.has(product.id.toLowerCase())) {
+   setProduct(null); setPackagings([]); setPackaging('')
+  }
+ }
  const [error, setError] = useState('')
  const [revision, setRevision] = useState(0)
  const [busy, setBusy] = useState(false)
@@ -48,13 +66,21 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
   finally { setSearchBusy(false) }
  }
  const choose = async (id: string) => {
+  if (excludedProductsRef.current.has(id.toLowerCase())) return
   setProduct(null); setPackagings([]); setPackaging(''); setSearchBusy(true)
-  try { const p = await api<Product & { packagings: Packaging[] }>(`/api/catalog/products/${id}`); setProduct(p); setPackagings(p.packagings); setPackaging(p.packagings[0]?.id ?? '') }
+  try {
+   const p = await api<Product & { packagings: Packaging[] }>(`/api/catalog/products/${id}`)
+   if (excludedProductsRef.current.has(id.toLowerCase()) || excludedProductsRef.current.has(p.id.toLowerCase())) return
+   setProduct(p); setPackagings(p.packagings); setPackaging(p.packagings[0]?.id ?? '')
+  }
   catch(e) { setError(e instanceof Error ? e.message : 'Không tải được quy cách') }
   finally { setSearchBusy(false) }
  }
  const submit = async () => {
   if (!source || busy || source.exchangeBlockedReason) return
+  if (replacements.some(i => excludedProductsRef.current.has(i.storeProductId.toLowerCase()))) {
+   setError('Hàng thay thế không được trùng với sản phẩm đang chọn đổi.'); return
+  }
   // Store policy: whole selling units per item, spread over the item's lots in order.
   const items: ExchangeRequest['items'] = []
   for (const i of source.items) {
@@ -103,12 +129,13 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
     {deadline && <p className="text-xs text-slate-600">{max > 0 ? `Đổi đến hết ngày ${deadline}` : `Hạn đổi đã hết ngày ${deadline}`}</p>}
     {onlyFraction(i) ? <p className="text-sm text-amber-800">Chỉ còn phần lẻ, không đủ một {pack}. Cửa hàng chỉ nhận đổi nguyên quy cách bán.</p>
      : max === 0 ? <p>Không còn số lượng đủ điều kiện đổi.</p>
-     : <label className="block space-y-1 text-sm"><span>Số {pack} muốn đổi (tối đa {max})</span><input aria-label={`Số lượng đổi ${i.productName}`} className={input} type="number" min="0" max={max} step="1" value={quantities[i.orderItemId] ?? 0} onChange={e => setQuantities({ ...quantities, [i.orderItemId]: Math.max(0, Math.floor(Number(e.target.value))) })} /></label>}
+     : <label className="block space-y-1 text-sm"><span>Số {pack} muốn đổi (tối đa {max})</span><input aria-label={`Số lượng đổi ${i.productName}`} className={input} type="number" min="0" max={max} step="1" value={quantities[i.orderItemId] ?? 0} onChange={e => changeReturnedQuantity(i.orderItemId, Math.max(0, Math.floor(Number(e.target.value))))} /></label>}
    </fieldset> })}
    <h2 className="font-semibold text-lg">Sản phẩm thay thế</h2>
    <div className="flex gap-2"><input className={input} aria-label="Tên sản phẩm thay thế" placeholder="Tìm tên sản phẩm" value={search} onChange={e => setSearch(e.target.value)} disabled={busy} /><button type="button" className="border rounded-lg px-4 shrink-0" disabled={searchBusy || busy} onClick={searchProducts}>Tìm kiếm</button></div>
-   <label className="block">Sản phẩm<select aria-label="Sản phẩm thay thế" className={input} value={product?.id ?? ''} disabled={searchBusy || busy} onChange={e => { if (e.target.value) void choose(e.target.value) }}><option value="">Chọn sản phẩm</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+   <label className="block">Sản phẩm<select aria-label="Sản phẩm thay thế" className={input} value={product?.id ?? ''} disabled={searchBusy || busy} onChange={e => { if (e.target.value) void choose(e.target.value) }}><option value="">Chọn sản phẩm</option>{products.filter(p => !excludedProducts.has(p.id.toLowerCase())).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
    {product && <div className="flex flex-wrap gap-3 items-end"><label className="flex-1">Quy cách<select aria-label="Quy cách thay thế" className={input} value={packaging} onChange={e => setPackaging(e.target.value)} disabled={busy}>{packagings.map(p => <option key={p.id} value={p.id}>{p.packagingName ?? p.unitName} ({p.conversionToBase} đơn vị cơ sở)</option>)}</select></label><label>Số lượng<input className={input} type="number" min="1" step="1" value={quantity} disabled={busy} onChange={e => setQuantity(Math.max(1, Math.floor(Number(e.target.value))))} /></label><button type="button" className="border px-4 py-2 rounded-lg" disabled={busy || !packaging} onClick={() => {
+    if (excludedProductsRef.current.has(product.id.toLowerCase())) return
     const existing = replacements.find(i => i.storeProductId === product.id && i.productPackagingId === packaging)
     const p = packagings.find(p => p.id === packaging)
     setReplacements(existing ? replacements.map(i => i === existing ? { ...i, quantity: i.quantity + quantity } : i) : [...replacements, { storeProductId: product.id, productPackagingId: packaging, quantity, name: `${product.name} — ${p?.packagingName ?? p?.unitName}` }])

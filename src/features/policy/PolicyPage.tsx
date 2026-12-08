@@ -289,7 +289,7 @@ export default function PolicyPage() {
             <Block title="Đổi trả">
               <Bullets>
                 <li>
-                  Đổi hoặc trả hàng trong 30 ngày kể từ ngày nhận hàng (tính đến hết ngày thứ 30) và chỉ nhận nguyên quy cách bán
+                  Đổi hoặc trả hàng trong 7 ngày kể từ ngày nhận hàng (tính đến hết ngày thứ 7) và chỉ nhận nguyên quy cách bán
                   (nguyên bao, chai…), không nhận phần lẻ. Số lượng trả không vượt quá số đã nhận.
                 </li>
                 <li>Tiền hàng trả lại được trừ trước vào khoản nợ chưa trả của chính đơn đó; phần còn lại được hoàn cho bạn.</li>

@@ -1,11 +1,11 @@
 import type { Exchangeable, ReturnSource } from '../../api/exchangesApi'
 
-// The store's return and exchange policy (FLOW_4 §6, 2026-12-03): goods come back within 30 days of receipt and in
+// The store's return and exchange policy (FLOW_4 §6, 2026-12-03): goods come back within 7 days of receipt and in
 // whole selling units (a bag, a bottle). The server enforces it; these helpers make the forms offer only that.
 
 type Item = Exchangeable['items'][number]
 
-export const RETURN_WINDOW_DAYS = 30
+export const RETURN_WINDOW_DAYS = 7
 
 /** Whole selling units of [item] that can still be requested back. */
 export const maxUnits = (item: Item) =>

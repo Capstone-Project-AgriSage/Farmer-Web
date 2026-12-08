@@ -74,7 +74,7 @@ try {
   assert.ok(state.listRequests.every(r => r.orderId === orderId && r.size === 10))
   pass('list is scoped to this order')
   const dialog = await createForm(f)
-  await dialog.getByText('Cửa hàng nhận trả trong 30 ngày kể từ ngày nhận hàng', { exact: false }).waitFor()
+  await dialog.getByText('Cửa hàng nhận trả trong 7 ngày kể từ ngày nhận hàng', { exact: false }).waitFor()
   await line(dialog, 2, 'QUALITY_ISSUE')
   await dialog.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
   await page.getByRole('dialog').getByText('Lấy hàng tại địa chỉ', { exact: true }).waitFor()
@@ -140,11 +140,11 @@ try {
   pass('old backend cannot leak other orders or show false empty-state')
   await legacy.context.close()
 
-  const closedReason = 'Đã quá 30 ngày kể từ ngày nhận hàng nên đơn này không còn đổi hoặc trả được (chính sách đổi trả của cửa hàng).'
+  const closedReason = 'Đã quá 7 ngày kể từ ngày nhận hàng nên đơn này không còn đổi hoặc trả được (chính sách đổi trả của cửa hàng).'
   const closed = await fixture({ source: { ...source, returnBlockedReason: closedReason, items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, returnDeadline: '2026-11-01', sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
   await closed.page.getByText(closedReason, { exact: true }).waitFor()
   assert.equal(await closed.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
-  pass('past 30 days: the store reason is shown and no request can start')
+  pass('past 7 days: the store reason is shown and no request can start')
   await closed.context.close()
 
   const lockReason = 'Đơn này đã đổi hàng (TH-9). Hàng mới nằm ở đơn thay thế DH-09; muốn trả hoặc đổi tiếp, vui lòng làm trên đơn đó.'

@@ -39,7 +39,15 @@ async function fixture(options = {}) {
     if (path === '/api/me/profile') return json({ userId: id(90), fullName: saved.recipientName, phoneNumber: saved.recipientPhone })
     if (path === '/api/me/addresses') return json(state.addresses || [saved])
     if (path === '/api/me/notifications/unread-count') return json({ count: 0 })
-    if (path.endsWith('/exchangeable')) return json(source)
+    if (path.endsWith('/exchangeable')) return json(state.source || source)
+    if (state.catalog && path === '/api/catalog/products') return json({ items: state.catalog, totalCount: state.catalog.length })
+    if (state.catalog && path.startsWith('/api/catalog/products/')) {
+      const product = state.catalog.find(p => path.endsWith(`/${p.id}`))
+      if (product) {
+        if (state.waitForProduct) await state.waitForProduct(product.id)
+        return json(product)
+      }
+    }
     if (path === '/api/catalog/products') return json({ items: [{ id: fungicide, name: 'Thuốc trừ nấm' }], totalCount: 1, totalPages: 1, page: 1, pageSize: 20 })
     if (path === `/api/catalog/products/${fungicide}`) return json({ id: fungicide, name: 'Thuốc trừ nấm', packagings: [{ id: bottle, packagingName: 'Chai 500 ml', unitName: 'Chai', conversionToBase: 500, price: 450000, isBaseUnit: false }] })
     if (path === `/api/catalog/products/${productId}`) return json({ id: productId, name: 'Phân NPK', packagings: [{ id: id(6), unitName: 'Kilôgam', symbol: 'kg', conversionToBase: 1, isBaseUnit: true }] })
@@ -65,7 +73,7 @@ async function fixture(options = {}) {
     }
     if (path === '/api/me/returns') return json({ items: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 10 })
     if (path.endsWith('/returnable')) return json(source)
-    if (path === `/api/me/orders/${orderId}`) return json(order)
+    if (path === `/api/me/orders/${orderId}`) return json(state.order || order)
     if (path.endsWith('/deliveries')) return json([])
     if (path.endsWith('/payments')) return json({ payments: [], refunds: [], orderTotal: 500000, paidAmount: 500000, remainingToPay: 0 })
     return json({ items: [], totalPages: 0, totalCount: 0 })
@@ -90,6 +98,51 @@ async function fillForm(f) {
 }
 const submit = f => f.panel.getByRole('button', { name: 'Gửi yêu cầu đổi hàng', exact: true }).click()
 try {
+  // The original order contains A/B/C: only the products currently being returned are excluded.
+  for (const legacy of [false, true]) {
+    const catalog = ['A', 'B', 'C'].map((name, n) => ({ id: id(500 + n), name, packagings: [1, 2].map(pack => ({ id: id(600 + n * 2 + pack), packagingName: `Pack ${pack}`, conversionToBase: 25, price: 250000 })) }))
+    const eligibility = { ...source, items: catalog.map((p, n) => ({ ...source.items[0], orderItemId: id(700 + n), productName: p.name, ...(!legacy ? { storeProductId: p.id } : {}) })) }
+    const original = { ...order, items: catalog.map((p, n) => ({ ...order.items[0], id: id(700 + n), storeProductId: p.id, productName: p.name })) }
+    let release, requested
+    const pending = new Promise(resolve => { requested = resolve })
+    const f = await fixture({ source: eligibility, order: original, catalog, waitForProduct: async selected => { if (selected === catalog[1].id && release) await new Promise(resolve => { release = resolve; requested() }) } })
+    await f.panel.getByRole('button', { name: 'Yêu cầu đổi hàng', exact: true }).click()
+    await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi A', exact: true }).fill('1')
+    await f.panel.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
+    const picker = f.panel.getByLabel('Sản phẩm thay thế', { exact: true })
+    await picker.locator('option').filter({ hasText: /^C$/ }).waitFor({ state: 'attached' })
+    assert.deepEqual(await picker.locator('option').allTextContents(), ['Chọn sản phẩm', 'B', 'C'])
+    await picker.selectOption(catalog[1].id)
+    await f.panel.getByLabel('Quy cách thay thế').selectOption(catalog[1].packagings[1].id)
+    await f.panel.getByRole('button', { name: 'Thêm', exact: true }).click()
+    await f.panel.getByText('B — Pack 2 × 1', { exact: true }).waitFor()
+    await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi B', exact: true }).fill('1')
+    assert.equal(await f.panel.getByText('B — Pack 2 × 1', { exact: true }).count(), 0)
+    assert.equal(await f.panel.getByLabel('Quy cách thay thế').count(), 0)
+    assert.deepEqual(await picker.locator('option').allTextContents(), ['Chọn sản phẩm', 'C'])
+    await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi B', exact: true }).fill('0')
+    release = true
+    await picker.selectOption(catalog[1].id)
+    await pending
+    await f.panel.getByRole('spinbutton', { name: 'Số lượng đổi B', exact: true }).fill('1')
+    const response = f.page.waitForResponse(r => r.url().endsWith(`/api/catalog/products/${catalog[1].id}`))
+    release()
+    await response
+    await f.page.waitForFunction(() => !document.querySelector('select[aria-label="Sản phẩm thay thế"]').disabled)
+    assert.equal(await f.panel.getByLabel('Quy cách thay thế').count(), 0)
+    await picker.selectOption(catalog[2].id)
+    await f.panel.getByLabel('Quy cách thay thế').waitFor()
+    assert.equal(await picker.inputValue(), catalog[2].id)
+    await f.panel.getByRole('button', { name: 'Thêm', exact: true }).click()
+    await f.panel.getByLabel('Lý do đổi hàng').fill('Đổi một phần đơn hàng')
+    await submit(f)
+    await f.panel.getByText('Lý do: Cần thuốc trị nấm').waitFor()
+    assert.deepEqual(f.state.posts[0].items.map(i => i.orderItemId), [id(700), id(701)])
+    assert.deepEqual(f.state.posts[0].replacements.map(i => i.storeProductId), [id(502)])
+    assert.deepEqual(f.state.errors, [])
+    pass(`partial exchange filters A, keeps B/C, invalidates B and a pending B choice (${legacy ? 'legacy fallback' : 'exchangeable IDs'})`)
+    await f.context.close()
+  }
   {
     const f = await fixture()
     await fillForm(f)

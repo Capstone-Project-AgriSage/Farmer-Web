@@ -11,11 +11,12 @@ import { creditApi } from '../../api/creditApi'
 import { debtApi } from '../../api/debtApi'
 import { paymentsApi } from '../../api/paymentsApi'
 import { ApiError, describeApiError } from '../../api/client'
-import type { DebtAccount, DebtEntryListItem, DebtEntryStatus, DueState, MyCreditSummary, PagedResult, PaymentListItem } from '../../api/types'
+import type { DebtAccount, DebtEntryListItem, DebtExtensionRequest, DebtEntryStatus, DueState, MyCreditSummary, PagedResult, PaymentListItem } from '../../api/types'
 import DebtSummaryCard from './DebtSummaryCard'
 import DebtEntryCard from './DebtEntryCard'
 import DebtDueGroups from './DebtDueGroups'
 import DisputeModal from './DisputeModal'
+import ExtensionModal from './ExtensionModal'
 import RepayModal from './RepayModal'
 import RepaymentHistory from './RepaymentHistory'
 import { DUE_STATE_FILTERS, ENTRY_FILTERS, formatDate } from './debtLabels'
@@ -57,6 +58,9 @@ export default function DebtPage() {
   const summaryTick = useRef(0)
   const entriesTick = useRef(0)
   const [disputeEntry, setDisputeEntry] = useState<DebtEntryListItem | null>(null)
+  const [extensionEntry, setExtensionEntry] = useState<DebtEntryListItem | null>(null)
+  // The farmer's latest request per debt entry, so each card can say "sent" or "not agreed".
+  const [extensions, setExtensions] = useState<Record<string, DebtExtensionRequest>>({})
   const [repayOpen, setRepayOpen] = useState(false)
   const [notification, setNotification] = useState<string | null>(null)
 
@@ -130,6 +134,23 @@ export default function DebtPage() {
       cancelled = true
     }
   }, [filter, dueFilter, seasonFilter, page, refreshKey, tick])
+
+  useEffect(() => {
+    let cancelled = false
+    debtApi
+      .getExtensionRequests()
+      .then((list) => {
+        if (cancelled) return
+        const latest: Record<string, DebtExtensionRequest> = {}
+        // Newest first: the first request seen for an entry is its latest.
+        for (const r of list) if (!latest[r.debtEntryId]) latest[r.debtEntryId] = r
+        setExtensions(latest)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, tick])
 
   const balance = account?.currentBalance ?? credit?.outstandingReceivable ?? 0
   const noDebtBook = !summaryLoading && !summaryError && !credit && !account
@@ -338,7 +359,7 @@ export default function DebtPage() {
 
                   <div className="space-y-4">
                     {entries?.items.map((entry) => (
-                      <DebtEntryCard key={entry.id} entry={entry} onDispute={setDisputeEntry} />
+                      <DebtEntryCard key={entry.id} entry={entry} onDispute={setDisputeEntry} extension={extensions[entry.id]} onRequestExtension={setExtensionEntry} />
                     ))}
                     {entries && entries.items.length === 0 && !entriesLoading && (
                       <div className="text-center py-14 border border-brand-dark/15 bg-white rounded-[var(--radius-surface)]">
@@ -403,6 +424,18 @@ export default function DebtPage() {
           onDisputed={(entry) => {
             setDisputeEntry(null)
             showNotification(`Đã gửi khiếu nại khoản nợ ${entry.orderNumber ?? entry.entryNumber}. Đại lý sẽ xem xét và phản hồi.`)
+            setRefreshKey((k) => k + 1)
+          }}
+        />
+      )}
+
+      {extensionEntry && hasPermission('MY_DEBT.DISPUTE') && (
+        <ExtensionModal
+          entry={extensionEntry}
+          onClose={() => setExtensionEntry(null)}
+          onRequested={(entry) => {
+            setExtensionEntry(null)
+            showNotification(`Đã gửi yêu cầu gia hạn khoản nợ ${entry.orderNumber ?? entry.entryNumber}. Đại lý sẽ xem xét và báo lại cho bác.`)
             setRefreshKey((k) => k + 1)
           }}
         />

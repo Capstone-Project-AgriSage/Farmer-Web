@@ -70,6 +70,21 @@ export interface CheckoutRequest {
   note?: string | null;
 }
 
+/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note. */
+export interface DebtExtensionRequest {
+  id: string;
+  debtEntryId: string;
+  entryNumber: string;
+  outstandingAmount: number;
+  dueDate: string;
+  reasonCode: string;
+  note: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
 export interface PayOsPaymentRequest {
   paymentContext: 'ORDER_PAYMENT' | 'DEBT_REPAYMENT';
   orderId?: string | null;

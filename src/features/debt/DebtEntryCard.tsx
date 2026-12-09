@@ -4,16 +4,19 @@ import { Link } from 'react-router-dom'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
 import { describeApiError } from '../../api/client'
-import type { DebtEntryDetail, DebtEntryListItem } from '../../api/types'
+import type { DebtEntryDetail, DebtEntryListItem, DebtExtensionRequest } from '../../api/types'
 import { DueStateBadge } from './DebtDueGroups'
 import { ACTION_LABEL, ENTRY_STATUS, REASON_CODE_LABEL, SOURCE_LABEL, TONE_CLASSES, TRANSACTION_LABEL, canDispute, formatDate } from './debtLabels'
 
 interface DebtEntryCardProps {
   entry: DebtEntryListItem
   onDispute: (entry: DebtEntryListItem) => void
+  /** The farmer's latest request to extend this debt, if any. */
+  extension?: DebtExtensionRequest | null
+  onRequestExtension: (entry: DebtEntryListItem) => void
 }
 
-export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) {
+export default function DebtEntryCard({ entry, onDispute, extension, onRequestExtension }: DebtEntryCardProps) {
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<DebtEntryDetail | null>(null)
   const [loading, setLoading] = useState(false)
@@ -24,6 +27,8 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
   const status = entry.status === 'PARTIALLY_PAID' && entry.totalPaid === 0 ? { label: 'Đã giảm một phần', tone: base.tone } : base
   const isDisputed = entry.status === 'DISPUTED'
   const isClosed = entry.status === 'PAID' || entry.status === 'CANCELLED'
+  const extensionPending = extension?.status === 'PENDING'
+  const extensionRejected = extension?.status === 'REJECTED'
 
   const toggle = async () => {
     const next = !open
@@ -93,6 +98,18 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
               )}
             </div>
           )}
+          {extensionPending && (
+            <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-blue-200 bg-blue-50 text-blue-800 text-[14px]" role="status">
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">hourglass_top</span>
+              Đã gửi yêu cầu gia hạn ngày {formatDate(extension!.requestedAt)}, đại lý đang xem xét
+            </p>
+          )}
+          {extensionRejected && !isClosed && (
+            <p className="text-[15px] text-text-secondary leading-relaxed">
+              Đại lý chưa đồng ý gia hạn lần xin ngày {formatDate(extension!.requestedAt)}.
+              {extension!.decisionNote ? <> Lý do: <strong className="text-text-primary font-medium">{extension!.decisionNote}</strong></> : null}
+            </p>
+          )}
           <p className="text-[15px] text-text-secondary leading-relaxed">
             Hạn trả: <strong className="text-text-primary font-medium">{formatDate(entry.dueDate)}</strong> · Ngày ghi nợ: {formatDate(entry.createdAt)} · {SOURCE_LABEL[entry.sourceType] ?? entry.sourceType}
           </p>
@@ -124,6 +141,16 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
           </span>
           {open ? 'Ẩn chi tiết' : 'Xem chi tiết'}
         </button>
+        <div className="flex flex-wrap items-center gap-3">
+        {canDispute(entry.status) && !extensionPending && entry.outstandingAmount > 0 && (
+          <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
+            type="button"
+            onClick={() => onRequestExtension(entry)}
+            className="focus-ring min-h-[44px] px-5 rounded-full border border-brand-dark/30 text-[15px] text-text-primary hover:bg-brand-light transition-colors"
+          >
+            Xin gia hạn
+          </button></PermissionAction>
+        )}
         {canDispute(entry.status) && (
           <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
             type="button"
@@ -133,6 +160,7 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
             Khiếu nại
           </button></PermissionAction>
         )}
+        </div>
       </div>
 
       {open && (

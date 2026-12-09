@@ -39,11 +39,11 @@ export async function startPayosPayment(orderId: string): Promise<void> {
 }
 
 /**
- * Creates a payOS link to pay `amount` (whole VND) towards the farmer's debt and redirects to it. The server settles the
- * oldest debts first (FLOW_3 §7), so there is no order or entry to name. Throws the ApiError untouched.
+ * Creates a payOS link to pay `amount` (whole VND) towards the farmer's debt and redirects to it. With `allocations` the
+ * server pays exactly those debt entries; without them it settles the oldest due date first (FLOW_3 §7). Throws the ApiError untouched.
  */
-export async function startDebtRepayment(amount: number): Promise<void> {
-  const payment = await paymentsApi.createPayosPayment({ paymentContext: 'DEBT_REPAYMENT', orderId: null, amount })
+export async function startDebtRepayment(amount: number, allocations?: { debtEntryId: string; amount: number }[]): Promise<void> {
+  const payment = await paymentsApi.createPayosPayment({ paymentContext: 'DEBT_REPAYMENT', orderId: null, amount, ...(allocations?.length ? { allocations } : {}) })
   sessionStorage.setItem(
     PENDING_PAYMENT_KEY,
     JSON.stringify({ paymentId: payment.paymentId, orderId: null, context: 'DEBT_REPAYMENT' } satisfies PendingPayment),

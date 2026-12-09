@@ -1,7 +1,7 @@
 import OrderReturnPanel from '../returns/OrderReturnPanel'
 import OrderExchangePanel from '../exchanges/OrderExchangePanel'
 import PermissionAction from '../../components/auth/PermissionAction'
-import { lazy, Suspense, useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
@@ -9,6 +9,7 @@ import { ordersApi } from '../../api/ordersApi'
 import { paymentsApi } from '../../api/paymentsApi'
 import { describeApiError } from '../../api/client'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { usePermissions } from '../../context/PermissionContext'
 import type { MyDelivery, OrderPaymentSummary, OrderResponse } from '../../api/types'
 import OrderPaymentPanel from './components/OrderPaymentPanel'
@@ -56,24 +57,37 @@ export default function OrderDetailPage() {
     }
   }, [orderId, canReadDeliveries, canReadPayments])
 
-  const fetchOrder = async () => {
+  const fetchOrder = async (silent = false) => {
+    const requested = orderId
     try {
-      setIsLoading(true)
-      setLoadError(null)
+      if (!silent) {
+        setIsLoading(true)
+        setLoadError(null)
+      }
       const [res, delRes, payRes] = await Promise.all([
         ordersApi.getOrderById(orderId!),
         canReadDeliveries ? ordersApi.getOrderDeliveries(orderId!).catch((): MyDelivery[] => []) : Promise.resolve([]),
         canReadPayments ? paymentsApi.getOrderPayments(orderId!).catch(() => null) : Promise.resolve(null),
       ])
+      // The address changed while this was loading: these are another order's figures.
+      if (requested !== currentOrder.current) return
       setOrder(res)
       setDeliveries(delRes)
       setPaymentSummary(payRes)
     } catch (err) {
-      setLoadError(describeApiError(err, 'Lỗi tải đơn hàng'))
+      if (!silent) setLoadError(describeApiError(err, 'Lỗi tải đơn hàng'))
     } finally {
       setIsLoading(false)
     }
   }
+
+  const currentOrder = useRef(orderId)
+  useEffect(() => {
+    currentOrder.current = orderId
+  }, [orderId])
+  // While a trip is on its way the driver card follows it and reports its end; reloading the page as well would race it.
+  const onTheWay = deliveries.some((delivery) => delivery.status === 'OUT_FOR_DELIVERY')
+  useAutoRefresh(() => (orderId && order && !onTheWay ? fetchOrder(true) : undefined))
 
   useDocumentTitle(order ? `Chi tiết đơn hàng ${order.orderNumber}` : 'Đang tải...')
 
@@ -91,7 +105,7 @@ export default function OrderDetailPage() {
         <h1 className="text-2xl text-text-primary">{loadError ?? 'Không tìm thấy đơn hàng'}</h1>
         <div className="mt-6 flex items-center justify-center gap-3">
           {loadError && (
-            <button type="button" onClick={fetchOrder} className="focus-ring min-h-[44px] px-7 rounded-full bg-brand-dark text-white hover:bg-brand-green text-[15px] transition-colors">
+            <button type="button" onClick={() => fetchOrder()} className="focus-ring min-h-[44px] px-7 rounded-full bg-brand-dark text-white hover:bg-brand-green text-[15px] transition-colors">
               Thử lại
             </button>
           )}

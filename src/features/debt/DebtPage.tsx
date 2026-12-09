@@ -1,9 +1,10 @@
 import PermissionAction from '../../components/auth/PermissionAction'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useAuth } from '../../context/AuthContext'
 import { usePermissions } from '../../context/PermissionContext'
 import { creditApi } from '../../api/creditApi'
@@ -50,6 +51,11 @@ export default function DebtPage() {
   const [entriesError, setEntriesError] = useState<string | null>(null)
 
   const [refreshKey, setRefreshKey] = useState(0)
+  // The store records payments and deliveries elsewhere: reload quietly, keeping what is on screen until the answer is back.
+  const [tick, setTick] = useState(0)
+  useAutoRefresh(() => setTick((t) => t + 1))
+  const summaryTick = useRef(0)
+  const entriesTick = useRef(0)
   const [disputeEntry, setDisputeEntry] = useState<DebtEntryListItem | null>(null)
   const [repayOpen, setRepayOpen] = useState(false)
   const [notification, setNotification] = useState<string | null>(null)
@@ -62,8 +68,12 @@ export default function DebtPage() {
   // Credit line, debt account and the farmer's recent payments (debt repayments are picked out of them).
   useEffect(() => {
     let cancelled = false
-    setSummaryLoading(true)
-    setSummaryError(null)
+    const silent = summaryTick.current !== tick
+    summaryTick.current = tick
+    if (!silent) {
+      setSummaryLoading(true)
+      setSummaryError(null)
+    }
     Promise.all([
       canReadCredit ? orNull(creditApi.getMyCredit()) : Promise.resolve(null),
       orNull(debtApi.getAccount()),
@@ -71,21 +81,26 @@ export default function DebtPage() {
     ])
       .then(([c, a, p]) => {
         if (cancelled) return
+        setSummaryError(null)
         setCredit(c)
         setAccount(a)
         setRepayments(p.items.filter((item) => item.paymentContext === 'DEBT_REPAYMENT'))
       })
-      .catch((err) => !cancelled && setSummaryError(describeApiError(err, 'Không tải được Sổ nợ.')))
+      .catch((err) => !cancelled && !silent && setSummaryError(describeApiError(err, 'Không tải được Sổ nợ.')))
       .finally(() => !cancelled && setSummaryLoading(false))
     return () => {
       cancelled = true
     }
-  }, [refreshKey, canReadCredit, canReadPayments])
+  }, [refreshKey, tick, canReadCredit, canReadPayments])
 
   useEffect(() => {
     let cancelled = false
-    setEntriesLoading(true)
-    setEntriesError(null)
+    const silent = entriesTick.current !== tick
+    entriesTick.current = tick
+    if (!silent) {
+      setEntriesLoading(true)
+      setEntriesError(null)
+    }
     debtApi
       .getEntries({
         status: filter === 'ALL' ? undefined : filter,
@@ -101,10 +116,11 @@ export default function DebtPage() {
           setPage(Math.min(page - 1, result.totalPages))
           return
         }
+        setEntriesError(null)
         setEntries(result)
       })
       .catch((err) => {
-        if (cancelled) return
+        if (cancelled || silent) return
         // No credit profile: there is simply nothing to list.
         if (err instanceof ApiError && err.status === 404) setEntries({ items: [], totalCount: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
         else setEntriesError(describeApiError(err, 'Không tải được danh sách khoản nợ.'))
@@ -113,7 +129,7 @@ export default function DebtPage() {
     return () => {
       cancelled = true
     }
-  }, [filter, dueFilter, seasonFilter, page, refreshKey])
+  }, [filter, dueFilter, seasonFilter, page, refreshKey, tick])
 
   const balance = account?.currentBalance ?? credit?.outstandingReceivable ?? 0
   const noDebtBook = !summaryLoading && !summaryError && !credit && !account

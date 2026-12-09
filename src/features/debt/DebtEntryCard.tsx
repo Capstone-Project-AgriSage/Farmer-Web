@@ -1,5 +1,5 @@
 import PermissionAction from '../../components/auth/PermissionAction'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
@@ -39,6 +39,17 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
       setLoading(false)
     }
   }
+
+  // The list reloads by itself; an open card reloads its history with it.
+  useEffect(() => {
+    if (!open || !detail) return
+    let cancelled = false
+    debtApi.getEntry(entry.id).then((next) => !cancelled && setDetail(next)).catch(() => {})
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry])
 
   const detailFigures: [string, number][] = detail
     ? [

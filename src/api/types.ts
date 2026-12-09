@@ -55,7 +55,7 @@ export interface Cart {
 
 export interface CheckoutRequest {
   source: 'FARMER_WEB' | 'FARMER_MOBILE';
-  settlementType: 'FULL_PAYMENT' | 'CREDIT';
+  settlementType: 'FULL_PAYMENT' | 'CREDIT' | 'COD';
   fulfillmentType: 'PICKUP' | 'DELIVERY';
   addressId?: string | null;
   deliveryAddress?: Omit<AddressRequest, 'addressType' | 'isDefault'> | null;
@@ -81,9 +81,9 @@ export interface PayOsPaymentResponse {
 
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'PARTIALLY_REFUNDED' | 'REFUNDED'
 
-export type OrderStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'PREPARING' | 'READY_FOR_FULFILLMENT' | 'PARTIALLY_FULFILLED' | 'COMPLETED' | 'CANCELLED' | 'PARTIALLY_CANCELLED'
+export type OrderStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'OUT_FOR_DELIVERY' | 'PREPARING' | 'READY_FOR_FULFILLMENT' | 'PARTIALLY_FULFILLED' | 'COMPLETED' | 'CANCELLED' | 'PARTIALLY_CANCELLED'
 
-export type SettlementType = 'FULL_PAYMENT' | 'CREDIT'
+export type SettlementType = 'FULL_PAYMENT' | 'CREDIT' | 'COD'
 export type FulfillmentType = 'PICKUP' | 'DELIVERY'
 
 export interface DeliveryAddressResponse {

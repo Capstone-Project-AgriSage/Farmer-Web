@@ -158,7 +158,7 @@ export default function OrderDetailPage() {
               <span className={`px-3 py-1 rounded-full text-[15px] font-medium border ${TONE_CLASSES[status.tone]}`}>{status.label}</span>
             </div>
             <p className="mt-2 text-[15px] text-text-secondary">
-              Đặt ngày {new Date(order.createdAt).toLocaleDateString('vi-VN')} · {order.settlementType === 'CREDIT' ? 'Mua chịu' : 'Thanh toán ngay'} ·{' '}
+              Đặt ngày {new Date(order.createdAt).toLocaleDateString('vi-VN')} · {order.settlementType === 'CREDIT' ? 'Mua chịu' : order.settlementType === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán ngay'} ·{' '}
               {order.fulfillmentType === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại cửa hàng'}
             </p>
           </div>

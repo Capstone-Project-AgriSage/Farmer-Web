@@ -39,7 +39,7 @@ export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
               <span className="material-symbols-outlined text-xs text-brand-green">
                 {order.settlementType === 'CREDIT' ? 'account_balance_wallet' : 'qr_code_2'}
               </span>
-              {order.settlementType === 'CREDIT' ? 'Mua chịu (công nợ)' : 'Thanh toán ngay'}
+              {order.settlementType === 'CREDIT' ? 'Mua chịu (công nợ)' : order.settlementType === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán ngay'}
             </span>
           </div>
           <div className="bg-brand-cream p-3 border border-brand-dark/10 text-left">

@@ -20,6 +20,7 @@ export const TONE_CLASSES: Record<Tone, string> = {
 export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = {
   PENDING_CONFIRMATION: { label: 'Chờ xác nhận', tone: 'pending' },
   CONFIRMED: { label: 'Đã xác nhận', tone: 'progress' },
+  OUT_FOR_DELIVERY: { label: 'Đang giao hàng', tone: 'progress' },
   PREPARING: { label: 'Đang chuẩn bị', tone: 'progress' },
   READY_FOR_FULFILLMENT: { label: 'Sẵn sàng giao hàng', tone: 'progress' },
   PARTIALLY_FULFILLED: { label: 'Đã giao một phần', tone: 'progress' },

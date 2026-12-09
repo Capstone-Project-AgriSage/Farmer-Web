@@ -41,7 +41,7 @@ export function buildSteps({ status, fulfillmentType, delivered, total, hasConfi
     ].map((step, index) => (index === 2 && gotToHandover ? { ...step, caption: `${partial} · Phần còn lại đã huỷ` } : step)) as ProgressStep[]
   }
 
-  const order: Record<string, number> = { PENDING_CONFIRMATION: 0, CONFIRMED: 0, PREPARING: 1, READY_FOR_FULFILLMENT: 2, PARTIALLY_FULFILLED: 2, COMPLETED: 3 }
+  const order: Record<string, number> = { PENDING_CONFIRMATION: 0, CONFIRMED: 0, PREPARING: 1, OUT_FOR_DELIVERY: 2, READY_FOR_FULFILLMENT: 2, PARTIALLY_FULFILLED: 2, COMPLETED: 3 }
   const current = order[status] ?? 0
   // CONFIRMED means step 1 itself is finished, but nothing has started on step 2 yet.
   const stepState = (index: number): StepState => {
@@ -56,6 +56,7 @@ export function buildSteps({ status, fulfillmentType, delivered, total, hasConfi
     PENDING_CONFIRMATION: 'Chờ xác nhận',
     CONFIRMED: 'Đã xác nhận',
     PREPARING: 'Đang chuẩn bị',
+    OUT_FOR_DELIVERY: 'Đang giao hàng',
     READY_FOR_FULFILLMENT: pickup ? 'Sẵn sàng nhận hàng' : 'Sẵn sàng giao hàng',
     PARTIALLY_FULFILLED: partial,
     COMPLETED: 'Hoàn tất',
@@ -69,7 +70,7 @@ export function buildSteps({ status, fulfillmentType, delivered, total, hasConfi
     else if (index === 0 && state === 'done') caption = 'Đã xác nhận'
     else if (index === 1 && status === 'PREPARING') caption = captions.PREPARING
     else if (index === 1 && state === 'done') caption = 'Đã chuẩn bị'
-    else if (index === 2 && (status === 'READY_FOR_FULFILLMENT' || status === 'PARTIALLY_FULFILLED')) caption = captions[status]
+    else if (index === 2 && (status === 'OUT_FOR_DELIVERY' || status === 'READY_FOR_FULFILLMENT' || status === 'PARTIALLY_FULFILLED')) caption = captions[status]
     else if (index === 2 && state === 'done') caption = pickup ? 'Đã nhận hàng' : 'Đã giao hàng'
     else if (index === 3 && status === 'COMPLETED') caption = captions.COMPLETED
     return { label, state, caption }

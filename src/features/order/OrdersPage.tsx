@@ -136,7 +136,7 @@ export default function OrdersPage() {
                         {isNewest && <span className="px-3 py-0.5 rounded-full text-[13px] font-medium bg-brand-dark text-white">Mới nhất</span>}
                       </div>
                       <p className="mt-2 text-[15px] text-text-secondary">
-                        {formatDate(order.createdAt)} · {order.itemCount} sản phẩm · {order.settlementType === 'CREDIT' ? 'Mua chịu' : 'Thanh toán ngay'} ·{' '}
+                        {formatDate(order.createdAt)} · {order.itemCount} sản phẩm · {order.settlementType === 'CREDIT' ? 'Mua chịu' : order.settlementType === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán ngay'} ·{' '}
                         {order.fulfillmentType === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại cửa hàng'}
                       </p>
                     </Link>

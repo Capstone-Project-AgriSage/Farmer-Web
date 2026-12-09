@@ -74,6 +74,8 @@ export interface PayOsPaymentRequest {
   paymentContext: 'ORDER_PAYMENT' | 'DEBT_REPAYMENT';
   orderId?: string | null;
   amount?: number | null;
+  /** DEBT_REPAYMENT only: the debt entries the farmer chose to pay; the amounts must add up to `amount`. Omitted = oldest due date first. */
+  allocations?: { debtEntryId: string; amount: number }[];
 }
 
 export interface PayOsPaymentResponse {

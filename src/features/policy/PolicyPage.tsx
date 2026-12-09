@@ -11,7 +11,7 @@ import { STORE } from '../../config/store'
  * when a feature or a provider changes, change this page and its date. The Android app's own policy screen is a short
  * version of the same text.
  */
-const UPDATED = '30/11/2026'
+const UPDATED = '03/12/2026'
 
 const contents = [
   { id: 'bao-mat', label: 'Chính sách bảo mật' },
@@ -66,7 +66,7 @@ const providers = [
   {
     name: 'payOS',
     data: 'Số tiền, mã thanh toán và nội dung chuyển khoản của đơn. Không gửi họ tên hay số điện thoại của bạn.',
-    why: 'Tạo trang thanh toán VietQR. AgriSage không nhận và không lưu số tài khoản hay thông tin thẻ của bạn.',
+    why: 'Tạo trang thanh toán VietQR. Khi bạn trả qua payOS, AgriSage không nhận số tài khoản hay thông tin thẻ của bạn.',
   },
   {
     name: 'Dịch vụ gửi tin nhắn (SMS) và email',
@@ -170,6 +170,10 @@ export default function PolicyPage() {
                   được lưu kèm địa chỉ.
                 </li>
                 <li>{strong('Mua bán:')} giỏ hàng, đơn hàng, thanh toán, hoá đơn, đổi trả, hạn mức mua chịu và sổ nợ.</li>
+                <li>
+                  {strong('Tài khoản nhận tiền hoàn:')} tên ngân hàng, số tài khoản và chủ tài khoản, chỉ khi bạn tự nhập để nhận tiền
+                  hoàn của một lần đổi hàng bằng chuyển khoản. Chỉ bạn và Đại lý xem được; thông báo và danh sách không hiện số này.
+                </li>
                 <li>
                   {strong('Giao hàng:')} người nhận, các lần giao và ảnh bằng chứng do tài xế chụp khi giao. Trong lúc đơn của bạn đang được
                   giao, bạn xem được vị trí của tài xế; AgriSage không theo dõi vị trí của bạn.
@@ -284,8 +288,16 @@ export default function PolicyPage() {
 
             <Block title="Đổi trả">
               <Bullets>
-                <li>Theo chính sách đổi trả của Đại lý. Số lượng trả không vượt quá số đã nhận.</li>
+                <li>
+                  Đổi hoặc trả hàng trong 7 ngày kể từ ngày nhận hàng (tính đến hết ngày thứ 7) và chỉ nhận nguyên quy cách bán
+                  (nguyên bao, chai…), không nhận phần lẻ. Số lượng trả không vượt quá số đã nhận.
+                </li>
                 <li>Tiền hàng trả lại được trừ trước vào khoản nợ chưa trả của chính đơn đó; phần còn lại được hoàn cho bạn.</li>
+                <li>
+                  Đổi tại nhà: nhân viên đến lấy hàng cần đổi, Đại lý kiểm tra rồi giao hàng mới tới bạn. Hàng mới đắt hơn thì bạn trả
+                  phần chênh lệch qua payOS; rẻ hơn thì Đại lý hoàn bằng tiền mặt (nhân viên giao hàng mang đến, bạn ký nhận) hoặc
+                  chuyển khoản vào tài khoản bạn nhập.
+                </li>
               </Bullets>
             </Block>
 

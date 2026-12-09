@@ -147,7 +147,7 @@ const noSideScroll = async (page, what) => {
     assert.deepEqual(ids, ['bao-mat', 'dieu-khoan', 'quyen-ung-dung'])
     const toc = page.getByRole('navigation', { name: 'Mục lục' })
     assert.deepEqual(await toc.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))), ['#bao-mat', '#dieu-khoan', '#quyen-ung-dung'])
-    await page.getByText('Cập nhật ngày 30/11/2026.', { exact: false }).waitFor()
+    await page.getByText('Cập nhật ngày 03/12/2026.', { exact: false }).waitFor()
     await page.getByText('Google (Gemini) hoặc Anthropic (Claude)').waitFor()
     await page.getByText('AgriSage không tự tính lãi, phí hay tiền phạt.', { exact: false }).waitFor()
     await toc.getByRole('link', { name: 'Quyền ứng dụng xin' }).click()

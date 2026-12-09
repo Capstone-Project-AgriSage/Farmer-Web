@@ -7,6 +7,7 @@ import { authApi } from '../../api/authApi'
 import { profileApi } from '../../api/profileApi'
 import type { FarmerProfile, AddressResponse, AddressRequest } from '../../api/types'
 import AddressModal from './components/AddressModal'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import PermissionAction from '../../components/auth/PermissionAction'
 import { usePermissions } from '../../context/PermissionContext'
 
@@ -147,6 +148,7 @@ export default function AccountPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const [deletingAddress, setDeletingAddress] = useState<AddressResponse | null>(null)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   // null until /api/auth/me answers (the status is a convenience; the page works without it)
   const [phoneVerified, setPhoneVerified] = useState<boolean | null>(null)
@@ -234,16 +236,17 @@ export default function AccountPage() {
     await loadData()
   }
 
-  const handleDeleteAddress = async (id: string) => {
-    if (!hasPermission('MY_PROFILE.DELETE')) return
-    if (!window.confirm('Bác có chắc chắn muốn xóa địa chỉ này?')) return
-    try {
-      await profileApi.deleteAddress(id)
-      await loadData()
-    } catch (err) {
-      console.error(err)
-      setNotice({ tone: 'error', text: 'Không thể xóa địa chỉ.' })
-    }
+  const handleDeleteAddress = (addr: AddressResponse) => {
+    if (hasPermission('MY_PROFILE.DELETE')) setDeletingAddress(addr)
+  }
+
+  // A failure is thrown so the confirm dialog shows it and stays open.
+  const deleteAddress = async () => {
+    if (!deletingAddress) return
+    await profileApi.deleteAddress(deletingAddress.id)
+    setDeletingAddress(null)
+    setNotice({ tone: 'success', text: 'Đã xóa địa chỉ.' })
+    await loadData()
   }
 
   const handleSetDefaultAddress = async (id: string) => {
@@ -531,7 +534,7 @@ export default function AccountPage() {
                           },
                           ...(addr.isDefault
                             ? []
-                            : [{ label: 'Xóa', permission: 'MY_PROFILE.DELETE', onSelect: () => handleDeleteAddress(addr.id), danger: true }]),
+                            : [{ label: 'Xóa', permission: 'MY_PROFILE.DELETE', onSelect: () => handleDeleteAddress(addr), danger: true }]),
                         ]}
                       />
                     </div>
@@ -549,6 +552,29 @@ export default function AccountPage() {
         initialData={editingAddress}
         onSave={handleSaveAddress}
       /></PermissionAction>
+
+      {deletingAddress && (
+        <ConfirmDialog
+          title="Xóa địa chỉ này?"
+          icon="delete"
+          danger
+          confirmLabel="Xóa địa chỉ"
+          busyLabel="Đang xóa…"
+          onConfirm={deleteAddress}
+          onClose={() => setDeletingAddress(null)}
+          describeError={() => 'Không xóa được địa chỉ. Bác thử lại sau.'}
+        >
+          <div className="rounded-xl bg-brand-light px-4 py-3 text-text-primary">
+            <p className="font-medium tabular-nums">
+              {deletingAddress.recipientName} · {deletingAddress.recipientPhone}
+            </p>
+            <p className="mt-0.5 text-sm text-text-secondary">
+              {deletingAddress.addressLine}, {deletingAddress.ward}, {deletingAddress.district}, {deletingAddress.province}
+            </p>
+          </div>
+          <p>Các đơn đã đặt tới địa chỉ này vẫn giữ nguyên. Lần sau đặt hàng bác sẽ không chọn được địa chỉ này nữa.</p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

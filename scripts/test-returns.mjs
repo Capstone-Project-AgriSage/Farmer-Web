@@ -8,8 +8,8 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const orderId = id(1), otherOrder = id(2), productId = id(3), itemId = id(4)
 const saved = { id: id(9), recipientName: 'Nguyễn Văn Nông', recipientPhone: '0900000000', addressLine: 'Ấp 1', province: 'Cần Thơ', district: 'Thới Lai', ward: 'Xã A', latitude: 10, longitude: 105, isDefault: true }
 const now = '2026-12-01T03:00:00Z'
-const source = { orderId, orderNumber: 'DH-01', fulfillmentType: 'DELIVERY', items: [{ orderItemId: itemId, productName: 'Phân NPK', unitPrice: 250000, conversionToBase: 25, fulfilledBaseQuantity: 50, returnableBaseQuantity: 17, alreadyReturnedBaseQuantity: 33,
-  sources: [{ inventoryLotId: id(21), lotNumber: 'LOT-A', returnableBaseQuantity: 7, deliveryItemLotAllocationId: id(31), originalStockMovementItemId: null }, { inventoryLotId: id(22), lotNumber: 'LOT-B', returnableBaseQuantity: 10, deliveryItemLotAllocationId: id(32), originalStockMovementItemId: null }] }] }
+const source = { orderId, orderNumber: 'DH-01', fulfillmentType: 'DELIVERY', items: [{ orderItemId: itemId, productName: 'Phân NPK', unitPrice: 250000, conversionToBase: 25, fulfilledBaseQuantity: 50, returnableBaseQuantity: 50, alreadyReturnedBaseQuantity: 0, returnDeadline: '2026-12-31',
+  sources: [{ inventoryLotId: id(21), lotNumber: 'LOT-A', returnableBaseQuantity: 30, deliveryItemLotAllocationId: id(31), originalStockMovementItemId: null }, { inventoryLotId: id(22), lotNumber: 'LOT-B', returnableBaseQuantity: 20, deliveryItemLotAllocationId: id(32), originalStockMovementItemId: null }] }] }
 const order = { id: orderId, orderNumber: 'DH-01', source: 'FARMER_WEB', settlementType: 'FULL_PAYMENT', fulfillmentType: 'DELIVERY', status: 'COMPLETED', deliveryAddress: saved, subtotalAmount: 500000, totalAmount: 500000, createdAt: now, completedAt: now, items: [{ id: itemId, storeProductId: productId, productPackagingId: id(5), sku: 'NPK', productName: 'Phân NPK', packagingName: 'Bao 25 kg', quantity: 2, conversionToBase: 25, baseQuantity: 50, unitPrice: 250000, lineTotalAmount: 500000, fulfilledBaseQuantity: 50, cancelledBaseQuantity: 0, remainingBaseQuantity: 0, status: 'FULFILLED' }] }
 const record = (n, oid = orderId) => ({ id: id(100+n), orderId: oid, orderNumber: oid === orderId ? 'DH-01' : 'DH-02', returnNumber: oid === orderId ? `RT-${n}` : 'RT-KHAC-DON', status: 'REQUESTED', requestedAt: now, totalReturnAmount: 10000, totalRefundAmount: 0, totalDebtAdjustment: 0, reasonSummary: 'Chất lượng', items: [{ id: id(300+n), orderItemId: itemId, returnedBaseQuantity: 1, reasonCode: 'QUALITY_ISSUE', conditionStatus: 'PENDING_INSPECTION' }], refunds: [], collection: { method: 'STORE_DROP_OFF', address: null, assignedTo: null, assignedAt: null } })
 let checks = 0
@@ -26,7 +26,7 @@ async function fixture(options = {}) {
     if (path === '/api/me/profile') return json({ userId: id(90), fullName: saved.recipientName, phoneNumber: saved.recipientPhone })
     if (path === '/api/me/addresses') return state.addressFailure ? json({ detail: 'Lỗi tải địa chỉ' }, 500) : json(state.addresses || [saved])
     if (path === '/api/me/notifications/unread-count') return json({ count: 0 })
-    if (path.endsWith('/returnable')) return state.sourceFailure ? json({ detail: 'Lỗi tải điều kiện trả' }, 500) : json(source)
+    if (path.endsWith('/returnable')) return state.sourceFailure ? json({ detail: 'Lỗi tải điều kiện trả' }, 500) : json(state.source || source)
     if (path === '/api/me/returns' && req.method() === 'GET') {
       const page = Number(url.searchParams.get('page')), size = Number(url.searchParams.get('pageSize'))
       state.listRequests.push({ orderId: url.searchParams.get('orderId'), page, size })
@@ -59,12 +59,13 @@ async function fixture(options = {}) {
 async function createForm(f) {
   await f.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).click()
   const dialog = f.page.getByRole('dialog')
-  await dialog.getByText('1 Bao 25 kg = 25 kg', { exact: true }).waitFor()
+  await dialog.getByText('Trả đến hết ngày 31/12/2026', { exact: true }).waitFor()
   return dialog
 }
-async function line(dialog, lot, quantity, reason) {
-  await dialog.getByRole('spinbutton', { name: `Số lượng trả Phân NPK, lô ${lot}`, exact: true }).fill(String(quantity))
-  if (reason) await dialog.getByLabel(`Lý do trả lô ${lot}`, { exact: true }).selectOption(reason)
+// Store policy (2026-12-03): whole bags per product; the form spreads them over the lots.
+async function line(dialog, bags, reason) {
+  await dialog.getByRole('spinbutton', { name: 'Số lượng trả Phân NPK', exact: true }).fill(String(bags))
+  if (reason) await dialog.getByLabel('Lý do trả Phân NPK', { exact: true }).selectOption(reason)
 }
 try {
   const f = await fixture(), { page, state } = f
@@ -73,13 +74,14 @@ try {
   assert.ok(state.listRequests.every(r => r.orderId === orderId && r.size === 10))
   pass('list is scoped to this order')
   const dialog = await createForm(f)
-  await line(dialog, 'LOT-A', 5, 'QUALITY_ISSUE'); await line(dialog, 'LOT-B', 3, 'DAMAGED_PRODUCT')
+  await dialog.getByText('Cửa hàng nhận trả trong 7 ngày kể từ ngày nhận hàng', { exact: false }).waitFor()
+  await line(dialog, 2, 'QUALITY_ISSUE')
   await dialog.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
   await page.getByRole('dialog').getByText('Lấy hàng tại địa chỉ', { exact: true }).waitFor()
   assert.equal(state.posts.length, 1)
-  assert.deepEqual(state.posts[0].items.map(i => [i.returnedBaseQuantity, i.reasonCode, i.deliveryItemLotAllocationId]), [[5, 'QUALITY_ISSUE', id(31)], [3, 'DAMAGED_PRODUCT', id(32)]])
+  assert.deepEqual(state.posts[0].items.map(i => [i.returnedBaseQuantity, i.reasonCode, i.deliveryItemLotAllocationId]), [[30, 'QUALITY_ISSUE', id(31)], [20, 'QUALITY_ISSUE', id(32)]])
   assert.equal(state.posts[0].pickupAddressId, saved.id); assert.equal(state.posts[0].pickupAddress, undefined)
-  pass('partial base quantities per lot, actual reason codes, saved pickup address')
+  pass('whole bags spread over the lots, the reason code, saved pickup address, the deadline shown')
   const detail = page.getByRole('dialog')
   await detail.getByText('Chờ cửa hàng phân công người đến lấy.', { exact: true }).waitFor()
   state.records[0].collection.assignedTo = { storeMemberId: id(77), fullName: 'Trần Văn Lấy', phoneNumber: '0909000111' }
@@ -87,16 +89,26 @@ try {
   await detail.getByRole('link', { name: '0909000111' }).waitFor()
   assert.equal(await detail.getByRole('link', { name: '0909000111' }).getAttribute('href'), 'tel:0909000111')
   pass('pickup assignee and callable phone refresh independently of original delivery')
+  const failedTrip = { id: id(80), status: 'FAILED', assignedTo: { storeMemberId: id(76), fullName: 'Lê Văn Trước', phoneNumber: null }, scheduledAt: null, note: null, pickedUpAt: null, failedAt: '2026-12-01T09:00:00Z', failureReason: 'Khách vắng nhà', cancelledAt: null, cancelReason: null, createdAt: now }
+  state.records[0].collection.pickups = [{ ...failedTrip, id: id(81), status: 'ASSIGNED', assignedTo: state.records[0].collection.assignedTo, scheduledAt: '2026-12-02T02:30:00Z', failedAt: null, failureReason: null }, failedTrip]
+  await detail.getByRole('button', { name: 'Làm mới tiến trình' }).click()
+  await detail.getByTestId('pickup-current').filter({ hasText: 'Hẹn đến lấy hàng lúc' }).waitFor()
+  await detail.getByText(/Lê Văn Trước: không lấy được .*\(Khách vắng nhà\)/).waitFor()
+  state.records[0].collection.pickups = [failedTrip]; state.records[0].collection.assignedTo = null
+  await detail.getByRole('button', { name: 'Làm mới tiến trình' }).click()
+  await detail.getByTestId('pickup-current').filter({ hasText: 'Lần lấy hàng chưa thành công: Khách vắng nhà. Cửa hàng sẽ hẹn lại với bạn.' }).waitFor()
+  await detail.getByText('Chờ cửa hàng phân công người đến lấy.', { exact: true }).waitFor()
+  pass('appointment, an earlier failed trip and the latest failure reason are shown')
   await detail.getByLabel('Lý do hủy', { exact: true }).fill('Đổi ý')
-  page.once('dialog', dialog => dialog.accept())
   await detail.getByRole('button', { name: 'Hủy yêu cầu trả hàng', exact: true }).click()
+  await page.getByRole('button', { name: 'Hủy yêu cầu', exact: true }).click()
   await detail.getByText('Đã hủy', { exact: true }).waitFor()
   assert.equal(state.records[0].status, 'CANCELLED')
   pass('requested return can still be cancelled')
   assert.deepEqual(state.errors, []); await f.context.close()
 
   const manual = await fixture({ addresses: [], mobile: true }), form = await createForm(manual)
-  await line(form, 'LOT-A', 1, 'OTHER')
+  await line(form, 1, 'OTHER')
   await form.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
   await form.getByText('Vui lòng mô tả lý do khác.', { exact: true }).waitFor()
   assert.equal(manual.state.posts.length, 0)
@@ -112,13 +124,13 @@ try {
   assert.deepEqual(manual.state.errors, []); await manual.context.close()
 
   const dropoff = await fixture(), dropform = await createForm(dropoff)
-  await line(dropform, 'LOT-A', 1, 'WRONG_PRODUCT')
-  await dropform.getByLabel('Hình thức trả hàng').selectOption('STORE_DROP_OFF')
+  await line(dropform, 1, 'WRONG_PRODUCT')
+  assert.equal(await dropform.getByRole('option', { name: 'Tự mang đến cửa hàng', exact: true }).count(), 0)
   await dropform.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
-  await dropoff.page.getByRole('dialog').getByText('Hình thức trả hàng: tự mang đến cửa hàng.').waitFor()
-  assert.equal(dropoff.state.posts[0].collectionMethod, 'STORE_DROP_OFF')
-  assert.equal(dropoff.state.posts[0].pickupAddress, undefined); assert.equal(dropoff.state.posts[0].pickupAddressId, undefined)
-  pass('store drop-off remains usable without a pickup address')
+  await dropoff.page.getByRole('dialog').getByRole('heading', { name: 'Lấy hàng tại địa chỉ', exact: true }).waitFor()
+  assert.equal(dropoff.state.posts[0].collectionMethod, 'STAFF_PICKUP')
+  assert.equal(dropoff.state.posts[0].pickupAddressId, saved.id)
+  pass('customer requests always use staff pickup with an address; counter returns are recorded by staff')
   await dropoff.context.close()
 
   const legacy = await fixture({ ignoreFilter: true })
@@ -127,6 +139,27 @@ try {
   assert.equal(await legacy.page.getByText('Chưa có yêu cầu trả hàng cho đơn này.').count(), 0)
   pass('old backend cannot leak other orders or show false empty-state')
   await legacy.context.close()
+
+  const closedReason = 'Đã quá 7 ngày kể từ ngày nhận hàng nên đơn này không còn đổi hoặc trả được (chính sách đổi trả của cửa hàng).'
+  const closed = await fixture({ source: { ...source, returnBlockedReason: closedReason, items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, returnDeadline: '2026-11-01', sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
+  await closed.page.getByText(closedReason, { exact: true }).waitFor()
+  assert.equal(await closed.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
+  pass('past 7 days: the store reason is shown and no request can start')
+  await closed.context.close()
+
+  const lockReason = 'Đơn này đã đổi hàng (TH-9). Hàng mới nằm ở đơn thay thế DH-09; muốn trả hoặc đổi tiếp, vui lòng làm trên đơn đó.'
+  const exchanged = await fixture({ source: { ...source, returnBlockedReason: lockReason, replacementOrderId: otherOrder, replacementOrderNumber: 'DH-09', items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
+  await exchanged.page.getByText(lockReason, { exact: false }).waitFor()
+  assert.equal(await exchanged.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
+  assert.equal(await exchanged.page.getByRole('link', { name: 'Mở đơn thay thế DH-09' }).getAttribute('href'), `/orders/${otherOrder}`)
+  pass('an exchanged order locks returns and links to the replacement order')
+  await exchanged.context.close()
+
+  const fraction = await fixture({ source: { ...source, items: source.items.map(i => ({ ...i, returnableBaseQuantity: 60, sources: [{ ...i.sources[0], returnableBaseQuantity: 30 }, { ...i.sources[1], returnableBaseQuantity: 30 }] })) } })
+  const fractionForm = await createForm(fraction)
+  await fractionForm.getByText('Số Bao 25 kg muốn trả (tối đa 2)', { exact: true }).waitFor()
+  pass('a part of a bag is never offered')
+  await fraction.context.close()
 
   const sourceFail = await fixture({ sourceFailure: true })
   await sourceFail.page.getByRole('button', { name: /RT-1/ }).click()

@@ -43,7 +43,7 @@ export default function AdvisoryProblemPage() {
   const { id = '' } = useParams<{ id: string }>()
   const [params] = useSearchParams()
   const caseId = params.get('caseId') ?? undefined
-  const { addToCart } = useCart()
+  const { addPlanToCart } = useCart()
 
   // The area the farmer entered last time is in the box already and is used for the first request (one call, not two).
   const [remembered] = useState(readRememberedArea)
@@ -114,10 +114,8 @@ export default function AdvisoryProblemPage() {
     if (!product.plan || adding) return
     setAdding(product.storeProductId)
     try {
-      for (const line of product.plan.lines) {
-        const ok = await addToCart({ storeProductId: product.storeProductId, productPackagingId: line.productPackagingId, quantity: line.quantity }, product.name)
-        if (!ok) break
-      }
+      await addPlanToCart(product.plan.lines.map((line) => (
+        { storeProductId: product.storeProductId, productPackagingId: line.productPackagingId, quantity: line.quantity })), product.name)
     } finally {
       setAdding(null)
     }

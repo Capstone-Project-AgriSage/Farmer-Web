@@ -5,6 +5,7 @@ import { useCart } from '../../context/CartContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import CartItemRow from './components/CartItemRow'
 import CartSummarySidebar from './components/CartSummarySidebar'
+import { isShortOfStock } from '../../api/types'
 
 export default function CartPage() {
   const { items, subtotal, updateQuantity, removeFromCart, clearCart } = useCart()
@@ -12,6 +13,7 @@ export default function CartPage() {
   useDocumentTitle('Giỏ hàng của tôi')
 
   const hasUnavailableItem = items.some(item => !item.isAvailable)
+  const hasStockShortage = items.some(isShortOfStock)
 
   if (items.length === 0) {
     return (
@@ -85,6 +87,16 @@ export default function CartPage() {
           </div>
         )}
 
+        {hasStockShortage && (
+          <div className="mb-6 bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl flex items-start gap-3" data-testid="cart-stock-warning">
+            <span className="material-symbols-outlined shrink-0">inventory_2</span>
+            <div className="text-sm">
+              <p className="font-medium">Cửa hàng không đủ hàng cho một số sản phẩm.</p>
+              <p className="opacity-80">Vui lòng giảm số lượng hoặc xóa các sản phẩm này để tiếp tục thanh toán.</p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 space-y-6">
             <div className="bg-white border border-brand-dark/10 overflow-hidden">
@@ -112,7 +124,7 @@ export default function CartPage() {
             itemCount={items.length}
             subtotal={subtotal}
             total={subtotal}
-            hasUnavailableItem={hasUnavailableItem}
+            hasUnavailableItem={hasUnavailableItem || hasStockShortage}
             onCheckout={() => navigate('/checkout')}
           />
         </div>

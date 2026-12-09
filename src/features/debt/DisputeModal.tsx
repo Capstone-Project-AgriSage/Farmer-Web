@@ -13,16 +13,20 @@ interface DisputeModalProps {
   onDisputed: (entry: DebtEntryListItem) => void
 }
 
+// A reason of one letter tells the store nothing; a few words are enough.
+const MIN_REASON = 5
+
 export default function DisputeModal({ entry, onClose, onDisputed }: DisputeModalProps) {
   const { hasPermission } = usePermissions()
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const tooShort = reason.trim().length < MIN_REASON
 
   const submit = async () => {
     if (!hasPermission('MY_DEBT.DISPUTE')) return
-    if (!reason.trim()) {
-      setError('Vui lòng nhập nội dung phản hồi / lý do khiếu nại.')
+    if (tooShort) {
+      setError(reason.trim() ? `Bác vui lòng mô tả rõ hơn một chút (ít nhất ${MIN_REASON} ký tự) để đại lý kiểm tra được.` : 'Vui lòng nhập nội dung phản hồi / lý do khiếu nại.')
       return
     }
     setSubmitting(true)
@@ -40,7 +44,7 @@ export default function DisputeModal({ entry, onClose, onDisputed }: DisputeModa
     <Modal
       title="Khiếu nại sai lệch"
       icon="report_problem"
-      iconClassName="text-status-error"
+      iconClassName="text-status-warning"
       onClose={onClose}
       busy={submitting}
       footer={
@@ -48,7 +52,7 @@ export default function DisputeModal({ entry, onClose, onDisputed }: DisputeModa
           <button type="button" onClick={onClose} disabled={submitting} className="focus-ring min-h-[44px] px-6 rounded-full border border-brand-dark/30 text-[15px] text-text-primary hover:bg-brand-light disabled:opacity-45 transition-colors">
             Hủy
           </button>
-          <button type="button" onClick={submit} disabled={submitting} className="focus-ring min-h-[44px] px-6 rounded-full bg-status-error hover:opacity-90 disabled:opacity-60 text-white text-[15px] transition-opacity">
+          <button type="button" onClick={submit} disabled={submitting} className="focus-ring min-h-[44px] px-6 rounded-full bg-brand-dark hover:opacity-90 disabled:opacity-60 text-white text-[15px] transition-opacity">
             {submitting ? "Đang gửi…" : "Gửi khiếu nại"}
           </button>
         </>
@@ -70,7 +74,7 @@ export default function DisputeModal({ entry, onClose, onDisputed }: DisputeModa
             placeholder="VD: Thiếu 2 bao phân, giá ghi sai..."
             rows={4}
             maxLength={1000}
-            aria-invalid={Boolean(error) && !reason.trim()}
+            aria-invalid={Boolean(error) && tooShort}
             aria-describedby="dispute-help"
             className="focus-ring w-full rounded-[var(--radius-input)] border border-brand-dark/25 bg-white px-4 py-3 text-base text-text-primary placeholder:text-text-muted hover:border-brand-dark/60 focus:border-brand-dark transition-colors resize-none"
           />

@@ -44,7 +44,15 @@ export interface CartItem {
   lineTotalAmount: number | null;
   isAvailable: boolean;
   unavailableReason: 'NOT_SELLABLE' | 'NO_PRICE' | null;
+  // Stock of an available line (2026-12-06); null for an unavailable line or an older API. Nothing is reserved.
+  stockStatus?: 'ENOUGH' | 'NOT_ENOUGH' | 'OUT_OF_STOCK' | null;
+  // The server's Vietnamese note for a short line, e.g. "Cửa hàng chỉ còn đủ 2 Hộp 6 chai."
+  stockNote?: string | null;
 }
+
+// An available line the store cannot cover: checkout refuses it until it is lowered or removed.
+export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus'>): boolean =>
+  item.isAvailable && item.stockStatus != null && item.stockStatus !== 'ENOUGH'
 
 export interface Cart {
   id: string | null;
@@ -62,10 +70,27 @@ export interface CheckoutRequest {
   note?: string | null;
 }
 
+/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note. */
+export interface DebtExtensionRequest {
+  id: string;
+  debtEntryId: string;
+  entryNumber: string;
+  outstandingAmount: number;
+  dueDate: string;
+  reasonCode: string;
+  note: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
 export interface PayOsPaymentRequest {
   paymentContext: 'ORDER_PAYMENT' | 'DEBT_REPAYMENT';
   orderId?: string | null;
   amount?: number | null;
+  /** DEBT_REPAYMENT only: the debt entries the farmer chose to pay; the amounts must add up to `amount`. Omitted = oldest due date first. */
+  allocations?: { debtEntryId: string; amount: number }[];
 }
 
 export interface PayOsPaymentResponse {
@@ -464,8 +489,10 @@ export interface DiagnosisResult {
   treatments: DiagnosisTreatment[];
   products: DiagnosisProduct[];
   certainty: DiagnosisCertainty;
-  /** RETAKE_PHOTO_OR_ASK_STORE when the AI is not sure. */
+  /** RETAKE_PHOTO_OR_ASK_STORE when the AI is not sure; PHOTO_NOT_RECOGNIZED when it barely leans to any class (D20). */
   hint: string | null;
+  /** A second disease named with an UNCERTAIN guess ("A hoặc B", D20); absent on an older server. */
+  alternative?: { code: string; name: string } | null;
 }
 
 export interface DiagnosisInconclusive {
@@ -501,4 +528,8 @@ export interface MyDiagnosisCaseListItem {
   certainty: DiagnosisCertainty | null;
   cropType?: string;
   cropName?: string;
+  /** As on DiagnosisResult (D20); absent on an older server. */
+  hint?: string | null;
+  alternativeDiseaseCode?: string | null;
+  alternativeDiseaseName?: string | null;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { describeDiagnosisError, diagnosisApi } from '../../api/diagnosisApi'
 import type { MyDiagnosisCase } from '../../api/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -23,6 +24,7 @@ export default function DiagnosisCasePage() {
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const diagnosisCase = loaded?.id === id ? loaded.value : null
   const error = !diagnosisCase && loadError?.id === id && loadError.attempt === attempt ? loadError.message : null
@@ -60,7 +62,8 @@ export default function DiagnosisCasePage() {
   }
 
   const cancel = async () => {
-    if (!diagnosisCase || !confirm(`Bác muốn huỷ ca ${diagnosisCase.caseNumber}? Ca sẽ được lưu là đã huỷ.`)) return
+    if (!diagnosisCase) return
+    setConfirmCancel(false)
     setCancelling(true)
     setNotice(null)
     try {
@@ -87,6 +90,23 @@ export default function DiagnosisCasePage() {
           { label: c?.caseNumber ?? 'Ca chẩn đoán' },
         ]}
       />
+      {/* Closes by itself if the case finishes while the farmer is deciding. Errors are shown on the page, which reloads the case. */}
+      {confirmCancel && c && canCancel(c.status) && (
+        <ConfirmDialog
+          title="Huỷ ca chẩn đoán này?"
+          icon="cancel"
+          danger
+          confirmLabel="Huỷ ca"
+          busyLabel="Đang huỷ…"
+          cancelLabel="Giữ ca"
+          onConfirm={cancel}
+          onClose={() => setConfirmCancel(false)}
+        >
+          <p>
+            Ca <strong className="font-medium text-text-primary">{c.caseNumber}</strong> sẽ được lưu là đã huỷ. Bác vẫn xem lại được ca này trong lịch sử chẩn đoán, và có thể gửi ca mới bất cứ lúc nào.
+          </p>
+        </ConfirmDialog>
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
         {isLoading ? (
           <div className="space-y-4" aria-busy="true" aria-label="Đang tải ca chẩn đoán">
@@ -147,7 +167,7 @@ export default function DiagnosisCasePage() {
                 {canCancel(c.status) && (
                   <button
                     type="button"
-                    onClick={cancel}
+                    onClick={() => setConfirmCancel(true)}
                     disabled={cancelling || retrying}
                     className="focus-ring w-full min-h-[48px] rounded-full border border-status-error text-status-error hover:bg-status-error-surface text-[15px] transition-colors disabled:opacity-45"
                   >

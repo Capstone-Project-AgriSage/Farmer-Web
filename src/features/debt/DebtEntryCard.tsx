@@ -1,27 +1,34 @@
 import PermissionAction from '../../components/auth/PermissionAction'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
 import { describeApiError } from '../../api/client'
-import type { DebtEntryDetail, DebtEntryListItem } from '../../api/types'
+import type { DebtEntryDetail, DebtEntryListItem, DebtExtensionRequest } from '../../api/types'
 import { DueStateBadge } from './DebtDueGroups'
 import { ACTION_LABEL, ENTRY_STATUS, REASON_CODE_LABEL, SOURCE_LABEL, TONE_CLASSES, TRANSACTION_LABEL, canDispute, formatDate } from './debtLabels'
 
 interface DebtEntryCardProps {
   entry: DebtEntryListItem
   onDispute: (entry: DebtEntryListItem) => void
+  /** The farmer's latest request to extend this debt, if any. */
+  extension?: DebtExtensionRequest | null
+  onRequestExtension: (entry: DebtEntryListItem) => void
 }
 
-export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) {
+export default function DebtEntryCard({ entry, onDispute, extension, onRequestExtension }: DebtEntryCardProps) {
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<DebtEntryDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const status = ENTRY_STATUS[entry.status] ?? { label: entry.status, tone: 'neutral' as const }
+  const base = ENTRY_STATUS[entry.status] ?? { label: entry.status, tone: 'neutral' as const }
+  // The server also says PARTIALLY_PAID when only a return or a reduction lowered the balance; do not claim a payment.
+  const status = entry.status === 'PARTIALLY_PAID' && entry.totalPaid === 0 ? { label: 'Đã giảm một phần', tone: base.tone } : base
   const isDisputed = entry.status === 'DISPUTED'
   const isClosed = entry.status === 'PAID' || entry.status === 'CANCELLED'
+  const extensionPending = extension?.status === 'PENDING'
+  const extensionRejected = extension?.status === 'REJECTED'
 
   const toggle = async () => {
     const next = !open
@@ -38,6 +45,17 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
     }
   }
 
+  // The list reloads by itself; an open card reloads its history with it.
+  useEffect(() => {
+    if (!open || !detail) return
+    let cancelled = false
+    debtApi.getEntry(entry.id).then((next) => !cancelled && setDetail(next)).catch(() => {})
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry])
+
   const detailFigures: [string, number][] = detail
     ? [
         ['Giá trị hàng đã giao', detail.fulfillmentValue],
@@ -49,14 +67,14 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
   return (
     <article
       className={`border rounded-[var(--radius-surface)] ${
-        isDisputed ? 'border-status-error/50 bg-status-error-surface' : isClosed ? 'border-brand-dark/10 bg-brand-light' : 'border-brand-dark/15 bg-white'
+        isDisputed ? 'border-status-warning/40 bg-status-warning-surface' : isClosed ? 'border-brand-dark/10 bg-brand-light' : 'border-brand-dark/15 bg-white'
       }`}
     >
       <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-start justify-between gap-5">
         <div className="space-y-3 min-w-0">
           <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
             <h3 className="text-xl font-medium tracking-tight text-text-primary">{entry.orderNumber ?? entry.entryNumber}</h3>
-            {entry.orderNumber && <span className="text-[15px] text-text-secondary">({entry.entryNumber})</span>}
+            {entry.orderNumber && <span className="text-[15px] text-text-secondary">(mã nợ {entry.entryNumber})</span>}
             <span className={`px-3 py-0.5 rounded-full border text-[13px] font-medium ${TONE_CLASSES[status.tone]}`}>{status.label}</span>
             {entry.isOverdue && !isClosed && (
               <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full border border-status-warning/50 bg-status-warning-surface text-status-warning text-[13px] font-medium">
@@ -67,7 +85,7 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
               </span>
             )}
           </div>
-          {!isClosed && entry.dueState && (
+          {!isClosed && entry.dueState && !(entry.dueState === 'OVERDUE' && entry.isOverdue) && (
             <div className="flex items-center gap-2 flex-wrap">
               <DueStateBadge state={entry.dueState} />
               {entry.isRolledOver && (
@@ -79,6 +97,18 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
                 </span>
               )}
             </div>
+          )}
+          {extensionPending && (
+            <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-blue-200 bg-blue-50 text-blue-800 text-[14px]" role="status">
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">hourglass_top</span>
+              Đã gửi yêu cầu gia hạn ngày {formatDate(extension!.requestedAt)}, đại lý đang xem xét
+            </p>
+          )}
+          {extensionRejected && !isClosed && (
+            <p className="text-[15px] text-text-secondary leading-relaxed">
+              Đại lý chưa đồng ý gia hạn lần xin ngày {formatDate(extension!.requestedAt)}.
+              {extension!.decisionNote ? <> Lý do: <strong className="text-text-primary font-medium">{extension!.decisionNote}</strong></> : null}
+            </p>
           )}
           <p className="text-[15px] text-text-secondary leading-relaxed">
             Hạn trả: <strong className="text-text-primary font-medium">{formatDate(entry.dueDate)}</strong> · Ngày ghi nợ: {formatDate(entry.createdAt)} · {SOURCE_LABEL[entry.sourceType] ?? entry.sourceType}
@@ -111,15 +141,26 @@ export default function DebtEntryCard({ entry, onDispute }: DebtEntryCardProps) 
           </span>
           {open ? 'Ẩn chi tiết' : 'Xem chi tiết'}
         </button>
+        <div className="flex flex-wrap items-center gap-3">
+        {canDispute(entry.status) && !extensionPending && entry.outstandingAmount > 0 && (
+          <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
+            type="button"
+            onClick={() => onRequestExtension(entry)}
+            className="focus-ring min-h-[44px] px-5 rounded-full border border-brand-dark/30 text-[15px] text-text-primary hover:bg-brand-light transition-colors"
+          >
+            Xin gia hạn
+          </button></PermissionAction>
+        )}
         {canDispute(entry.status) && (
           <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
             type="button"
             onClick={() => onDispute(entry)}
-            className="focus-ring min-h-[44px] px-5 rounded-full border border-status-error/50 text-[15px] text-status-error hover:bg-status-error-surface transition-colors"
+            className="focus-ring min-h-[44px] px-5 rounded-full border border-brand-dark/30 text-[15px] text-text-primary hover:bg-brand-light transition-colors"
           >
             Khiếu nại
           </button></PermissionAction>
         )}
+        </div>
       </div>
 
       {open && (

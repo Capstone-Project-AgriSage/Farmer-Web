@@ -1,14 +1,16 @@
 import PermissionAction from '../../components/auth/PermissionAction'
 import { usePermissions } from '../../context/PermissionContext'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
 import { ordersApi } from '../../api/ordersApi'
 import { describeApiError } from '../../api/client'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import type { OrderListItem } from '../../api/types'
 import { ORDER_STATUS, TONE_CLASSES, labelOf } from './orderLabels'
+import CancelOrderDialog from './components/CancelOrderDialog'
 
 const PAGE_SIZE = 10
 
@@ -24,16 +26,24 @@ export default function OrdersPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
+  const [cancelTarget, setCancelTarget] = useState<OrderListItem | null>(null)
 
   useEffect(() => {
     fetchOrders(page)
   }, [page])
 
-  const fetchOrders = async (target: number) => {
+  // Only the latest request may update the list, so a quiet reload cannot put an older page back.
+  const request = useRef(0)
+  const fetchOrders = async (target: number, silent = false) => {
+    const id = ++request.current
     try {
-      setIsLoading(true)
-      setLoadError(null)
+      if (!silent) {
+        setIsLoading(true)
+        setLoadError(null)
+      }
       const res = await ordersApi.getOrders({ page: target, pageSize: PAGE_SIZE })
+      if (id !== request.current) return
+      setLoadError(null)
       // The last order of the last page was cancelled or moved: go back to the new last page.
       if (res.items.length === 0 && target > 1 && res.totalPages > 0) {
         setPage(Math.min(target - 1, res.totalPages))
@@ -44,28 +54,28 @@ export default function OrdersPage() {
       setTotalPages(Math.max(1, res.totalPages))
       setTotalCount(res.totalCount)
     } catch (err) {
-      setLoadError(describeApiError(err, 'Lỗi tải danh sách đơn hàng'))
+      if (id === request.current && !silent) setLoadError(describeApiError(err, 'Lỗi tải danh sách đơn hàng'))
     } finally {
-      setIsLoading(false)
+      if (id === request.current) setIsLoading(false)
     }
   }
+
+  useAutoRefresh(() => fetchOrders(page, true))
 
   const showNotification = (msg: string) => {
     setNotification(msg)
     setTimeout(() => setNotification(null), 4000)
   }
 
-  const handleCancelOrder = async (order: OrderListItem) => {
-    if (!hasPermission('MY_ORDERS.CANCEL')) return
-    if (confirm('Bác có chắc chắn muốn hủy đơn hàng này không?')) {
-      try {
-        await ordersApi.cancelOrder(order.id, 'Người dùng hủy')
-        showNotification(`Đã hủy đơn hàng ${order.orderNumber} thành công.`)
-        fetchOrders(page)
-      } catch (err) {
-        showNotification(describeApiError(err, 'Lỗi hủy đơn hàng'))
-      }
-    }
+  const handleCancelOrder = (order: OrderListItem) => {
+    if (hasPermission('MY_ORDERS.CANCEL')) setCancelTarget(order)
+  }
+
+  const handleCancelled = () => {
+    if (!cancelTarget) return
+    showNotification(`Đã hủy đơn hàng ${cancelTarget.orderNumber}.`)
+    setCancelTarget(null)
+    fetchOrders(page)
   }
 
   const pageButton = 'focus-ring w-11 h-11 flex items-center justify-center rounded-full border border-brand-dark/25 text-text-primary hover:border-brand-dark/60 disabled:opacity-35 disabled:cursor-not-allowed transition-colors'
@@ -82,6 +92,8 @@ export default function OrdersPage() {
           <span className="text-[15px]">{notification}</span>
         </div>
       )}
+
+      {cancelTarget && <CancelOrderDialog order={cancelTarget} onClose={() => setCancelTarget(null)} onCancelled={handleCancelled} />}
 
       <div className="max-w-5xl mx-auto px-6 lg:px-8 py-10 md:py-14">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">

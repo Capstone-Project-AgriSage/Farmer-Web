@@ -74,7 +74,20 @@ export function statusBadgeClass(status: DiagnosisCaseStatus) {
 /** The history filters (the backend filters on one status). Old reviewed cases are under "Tất cả". */
 export const historyFilters: (DiagnosisCaseStatus | '')[] = ['', 'AI_COMPLETED', 'FAILED', 'CANCELLED']
 
-export function certaintyHeading(certainty: DiagnosisCertainty) {
+/** The AI barely leans to any class (an object, a blurred photo): no disease is named (AI_DIAGNOSIS.md D20). */
+export const NOT_RECOGNIZED = 'PHOTO_NOT_RECOGNIZED'
+
+export const isNotRecognized = (r: { certainty: DiagnosisCertainty | null; hint?: string | null }) =>
+  r.certainty === 'UNCERTAIN' && r.hint === NOT_RECOGNIZED
+
+/** One line for an UNCERTAIN result: "Có thể là A", "Có thể là A hoặc B" or "AI chưa nhận ra ảnh này". */
+export function uncertainLine(notRecognized: boolean, main: string, alternative: string | null) {
+  if (notRecognized) return 'AI chưa nhận ra ảnh này'
+  return alternative ? `Có thể là ${main} hoặc ${alternative}` : `Có thể là ${main}`
+}
+
+export function certaintyHeading(certainty: DiagnosisCertainty, notRecognized = false) {
+  if (certainty === 'UNCERTAIN' && notRecognized) return 'AI chưa nhận ra ảnh này'
   switch (certainty) {
     case 'CONFIDENT': return 'Kết quả từ AI'
     case 'UNCERTAIN': return 'AI chưa chắc chắn, có thể là'

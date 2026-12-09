@@ -13,6 +13,8 @@ interface OrderSummarySidebarProps {
   onConfirm: () => void
   isSubmitting?: boolean
   canConfirm: boolean
+  /** Why the last attempt to place the order failed, shown right above the button. */
+  error?: string | null
 }
 
 export default function OrderSummarySidebar({
@@ -23,6 +25,7 @@ export default function OrderSummarySidebar({
   onConfirm,
   isSubmitting,
   canConfirm,
+  error,
 }: OrderSummarySidebarProps) {
   return (
     <div className="lg:col-span-5 space-y-5 sticky top-20">
@@ -92,6 +95,12 @@ export default function OrderSummarySidebar({
             </span>
           </div>
         </div>
+        {error && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-status-error-surface px-4 py-3 text-sm leading-relaxed text-status-error">
+            <span className="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">error</span>
+            <span>{error}</span>
+          </div>
+        )}
         {canConfirm && <PermissionAction codes={["MY_ORDERS.CHECKOUT"]}><button
           onClick={onConfirm}
           disabled={isSubmitting}
@@ -108,7 +117,7 @@ export default function OrderSummarySidebar({
             </span>
           )}
         </button></PermissionAction>}
-        {!canConfirm && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
+        {!canConfirm && !error && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
         <div className="space-y-2 pt-2 border-t border-brand-dark/10 text-[11px] text-brand-dark/60">
           <div className="flex items-start gap-2">
             <span className="material-symbols-outlined text-[15px] text-brand-green flex-shrink-0 mt-0.5">

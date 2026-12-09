@@ -1,20 +1,22 @@
 import PermissionAction from '../../components/auth/PermissionAction'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { useAuth } from '../../context/AuthContext'
 import { usePermissions } from '../../context/PermissionContext'
 import { creditApi } from '../../api/creditApi'
 import { debtApi } from '../../api/debtApi'
 import { paymentsApi } from '../../api/paymentsApi'
 import { ApiError, describeApiError } from '../../api/client'
-import type { DebtAccount, DebtEntryListItem, DebtEntryStatus, DueState, MyCreditSummary, PagedResult, PaymentListItem } from '../../api/types'
+import type { DebtAccount, DebtEntryListItem, DebtExtensionRequest, DebtEntryStatus, DueState, MyCreditSummary, PagedResult, PaymentListItem } from '../../api/types'
 import DebtSummaryCard from './DebtSummaryCard'
 import DebtEntryCard from './DebtEntryCard'
 import DebtDueGroups from './DebtDueGroups'
 import DisputeModal from './DisputeModal'
+import ExtensionModal from './ExtensionModal'
 import RepayModal from './RepayModal'
 import RepaymentHistory from './RepaymentHistory'
 import { DUE_STATE_FILTERS, ENTRY_FILTERS, formatDate } from './debtLabels'
@@ -50,7 +52,15 @@ export default function DebtPage() {
   const [entriesError, setEntriesError] = useState<string | null>(null)
 
   const [refreshKey, setRefreshKey] = useState(0)
+  // The store records payments and deliveries elsewhere: reload quietly, keeping what is on screen until the answer is back.
+  const [tick, setTick] = useState(0)
+  useAutoRefresh(() => setTick((t) => t + 1))
+  const summaryTick = useRef(0)
+  const entriesTick = useRef(0)
   const [disputeEntry, setDisputeEntry] = useState<DebtEntryListItem | null>(null)
+  const [extensionEntry, setExtensionEntry] = useState<DebtEntryListItem | null>(null)
+  // The farmer's latest request per debt entry, so each card can say "sent" or "not agreed".
+  const [extensions, setExtensions] = useState<Record<string, DebtExtensionRequest>>({})
   const [repayOpen, setRepayOpen] = useState(false)
   const [notification, setNotification] = useState<string | null>(null)
 
@@ -62,8 +72,12 @@ export default function DebtPage() {
   // Credit line, debt account and the farmer's recent payments (debt repayments are picked out of them).
   useEffect(() => {
     let cancelled = false
-    setSummaryLoading(true)
-    setSummaryError(null)
+    const silent = summaryTick.current !== tick
+    summaryTick.current = tick
+    if (!silent) {
+      setSummaryLoading(true)
+      setSummaryError(null)
+    }
     Promise.all([
       canReadCredit ? orNull(creditApi.getMyCredit()) : Promise.resolve(null),
       orNull(debtApi.getAccount()),
@@ -71,21 +85,26 @@ export default function DebtPage() {
     ])
       .then(([c, a, p]) => {
         if (cancelled) return
+        setSummaryError(null)
         setCredit(c)
         setAccount(a)
         setRepayments(p.items.filter((item) => item.paymentContext === 'DEBT_REPAYMENT'))
       })
-      .catch((err) => !cancelled && setSummaryError(describeApiError(err, 'Không tải được Sổ nợ.')))
+      .catch((err) => !cancelled && !silent && setSummaryError(describeApiError(err, 'Không tải được Sổ nợ.')))
       .finally(() => !cancelled && setSummaryLoading(false))
     return () => {
       cancelled = true
     }
-  }, [refreshKey, canReadCredit, canReadPayments])
+  }, [refreshKey, tick, canReadCredit, canReadPayments])
 
   useEffect(() => {
     let cancelled = false
-    setEntriesLoading(true)
-    setEntriesError(null)
+    const silent = entriesTick.current !== tick
+    entriesTick.current = tick
+    if (!silent) {
+      setEntriesLoading(true)
+      setEntriesError(null)
+    }
     debtApi
       .getEntries({
         status: filter === 'ALL' ? undefined : filter,
@@ -101,10 +120,11 @@ export default function DebtPage() {
           setPage(Math.min(page - 1, result.totalPages))
           return
         }
+        setEntriesError(null)
         setEntries(result)
       })
       .catch((err) => {
-        if (cancelled) return
+        if (cancelled || silent) return
         // No credit profile: there is simply nothing to list.
         if (err instanceof ApiError && err.status === 404) setEntries({ items: [], totalCount: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
         else setEntriesError(describeApiError(err, 'Không tải được danh sách khoản nợ.'))
@@ -113,7 +133,24 @@ export default function DebtPage() {
     return () => {
       cancelled = true
     }
-  }, [filter, dueFilter, seasonFilter, page, refreshKey])
+  }, [filter, dueFilter, seasonFilter, page, refreshKey, tick])
+
+  useEffect(() => {
+    let cancelled = false
+    debtApi
+      .getExtensionRequests()
+      .then((list) => {
+        if (cancelled) return
+        const latest: Record<string, DebtExtensionRequest> = {}
+        // Newest first: the first request seen for an entry is its latest.
+        for (const r of list) if (!latest[r.debtEntryId]) latest[r.debtEntryId] = r
+        setExtensions(latest)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, tick])
 
   const balance = account?.currentBalance ?? credit?.outstandingReceivable ?? 0
   const noDebtBook = !summaryLoading && !summaryError && !credit && !account
@@ -322,7 +359,7 @@ export default function DebtPage() {
 
                   <div className="space-y-4">
                     {entries?.items.map((entry) => (
-                      <DebtEntryCard key={entry.id} entry={entry} onDispute={setDisputeEntry} />
+                      <DebtEntryCard key={entry.id} entry={entry} onDispute={setDisputeEntry} extension={extensions[entry.id]} onRequestExtension={setExtensionEntry} />
                     ))}
                     {entries && entries.items.length === 0 && !entriesLoading && (
                       <div className="text-center py-14 border border-brand-dark/15 bg-white rounded-[var(--radius-surface)]">
@@ -387,6 +424,18 @@ export default function DebtPage() {
           onDisputed={(entry) => {
             setDisputeEntry(null)
             showNotification(`Đã gửi khiếu nại khoản nợ ${entry.orderNumber ?? entry.entryNumber}. Đại lý sẽ xem xét và phản hồi.`)
+            setRefreshKey((k) => k + 1)
+          }}
+        />
+      )}
+
+      {extensionEntry && hasPermission('MY_DEBT.DISPUTE') && (
+        <ExtensionModal
+          entry={extensionEntry}
+          onClose={() => setExtensionEntry(null)}
+          onRequested={(entry) => {
+            setExtensionEntry(null)
+            showNotification(`Đã gửi yêu cầu gia hạn khoản nợ ${entry.orderNumber ?? entry.entryNumber}. Đại lý sẽ xem xét và báo lại cho bác.`)
             setRefreshKey((k) => k + 1)
           }}
         />

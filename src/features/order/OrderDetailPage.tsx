@@ -1,7 +1,7 @@
 import OrderReturnPanel from '../returns/OrderReturnPanel'
 import OrderExchangePanel from '../exchanges/OrderExchangePanel'
 import PermissionAction from '../../components/auth/PermissionAction'
-import { lazy, Suspense, useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
@@ -9,10 +9,12 @@ import { ordersApi } from '../../api/ordersApi'
 import { paymentsApi } from '../../api/paymentsApi'
 import { describeApiError } from '../../api/client'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { usePermissions } from '../../context/PermissionContext'
 import type { MyDelivery, OrderPaymentSummary, OrderResponse } from '../../api/types'
 import OrderPaymentPanel from './components/OrderPaymentPanel'
 import OrderProgress from './components/OrderProgress'
+import CancelOrderDialog from './components/CancelOrderDialog'
 
 // Leaflet is loaded only for a delivery that is on its way (F2.8).
 const DriverTrackingCard = lazy(() => import('./components/DriverTrackingCard'))
@@ -47,6 +49,7 @@ export default function OrderDetailPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
 
   useEffect(() => {
     if (orderId) {
@@ -54,24 +57,37 @@ export default function OrderDetailPage() {
     }
   }, [orderId, canReadDeliveries, canReadPayments])
 
-  const fetchOrder = async () => {
+  const fetchOrder = async (silent = false) => {
+    const requested = orderId
     try {
-      setIsLoading(true)
-      setLoadError(null)
+      if (!silent) {
+        setIsLoading(true)
+        setLoadError(null)
+      }
       const [res, delRes, payRes] = await Promise.all([
         ordersApi.getOrderById(orderId!),
         canReadDeliveries ? ordersApi.getOrderDeliveries(orderId!).catch((): MyDelivery[] => []) : Promise.resolve([]),
         canReadPayments ? paymentsApi.getOrderPayments(orderId!).catch(() => null) : Promise.resolve(null),
       ])
+      // The address changed while this was loading: these are another order's figures.
+      if (requested !== currentOrder.current) return
       setOrder(res)
       setDeliveries(delRes)
       setPaymentSummary(payRes)
     } catch (err) {
-      setLoadError(describeApiError(err, 'Lỗi tải đơn hàng'))
+      if (!silent) setLoadError(describeApiError(err, 'Lỗi tải đơn hàng'))
     } finally {
       setIsLoading(false)
     }
   }
+
+  const currentOrder = useRef(orderId)
+  useEffect(() => {
+    currentOrder.current = orderId
+  }, [orderId])
+  // While a trip is on its way the driver card follows it and reports its end; reloading the page as well would race it.
+  const onTheWay = deliveries.some((delivery) => delivery.status === 'OUT_FOR_DELIVERY')
+  useAutoRefresh(() => (orderId && order && !onTheWay ? fetchOrder(true) : undefined))
 
   useDocumentTitle(order ? `Chi tiết đơn hàng ${order.orderNumber}` : 'Đang tải...')
 
@@ -89,7 +105,7 @@ export default function OrderDetailPage() {
         <h1 className="text-2xl text-text-primary">{loadError ?? 'Không tìm thấy đơn hàng'}</h1>
         <div className="mt-6 flex items-center justify-center gap-3">
           {loadError && (
-            <button type="button" onClick={fetchOrder} className="focus-ring min-h-[44px] px-7 rounded-full bg-brand-dark text-white hover:bg-brand-green text-[15px] transition-colors">
+            <button type="button" onClick={() => fetchOrder()} className="focus-ring min-h-[44px] px-7 rounded-full bg-brand-dark text-white hover:bg-brand-green text-[15px] transition-colors">
               Thử lại
             </button>
           )}
@@ -106,17 +122,14 @@ export default function OrderDetailPage() {
     setTimeout(() => setNotification(null), 4000)
   }
 
-  const handleCancelOrder = async () => {
-    if (!hasPermission('MY_ORDERS.CANCEL')) return
-    if (confirm('Bác có chắc chắn muốn hủy đơn hàng này không?')) {
-      try {
-        await ordersApi.cancelOrder(order.id, 'Người dùng hủy')
-        showNotification(`Đã hủy đơn hàng ${order.orderNumber} thành công.`)
-        fetchOrder()
-      } catch (err) {
-        showNotification(describeApiError(err, 'Lỗi hủy đơn hàng'))
-      }
-    }
+  const handleCancelOrder = () => {
+    if (hasPermission('MY_ORDERS.CANCEL')) setCancelOpen(true)
+  }
+
+  const handleCancelled = () => {
+    setCancelOpen(false)
+    showNotification(`Đã hủy đơn hàng ${order.orderNumber}.`)
+    fetchOrder()
   }
 
   const status = labelOf(ORDER_STATUS, order.status)
@@ -142,6 +155,14 @@ export default function OrderDetailPage() {
           </span>
           <span className="text-[15px]">{notification}</span>
         </div>
+      )}
+
+      {cancelOpen && (
+        <CancelOrderDialog
+          order={{ id: order.id, orderNumber: order.orderNumber, totalAmount: order.totalAmount, settlementType: order.settlementType, itemCount: order.items.length }}
+          onClose={() => setCancelOpen(false)}
+          onCancelled={handleCancelled}
+        />
       )}
 
       <div className="max-w-[1240px] mx-auto px-6 lg:px-8 py-10 md:py-14">
@@ -391,7 +412,7 @@ export default function OrderDetailPage() {
           </aside>
         </div>
         <OrderReturnPanel key={`return:${order.id}`} refreshKey={returnRevision} orderId={order.id} orderItems={order.items} deliveryAddress={order.deliveryAddress} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
-        <OrderExchangePanel key={order.id} refreshKey={returnRevision} orderId={order.id} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
+        <OrderExchangePanel key={order.id} refreshKey={returnRevision} orderId={order.id} deliveryAddress={order.deliveryAddress} orderItems={order.items} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
       </div>
     </div>
   )

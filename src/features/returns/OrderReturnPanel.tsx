@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
-import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type ReturnCollection, type CreateReturn } from '../../api/returnsApi'
+import { Link } from 'react-router-dom'
+import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type CreateReturn } from '../../api/returnsApi'
 import { catalogApi } from '../../api/catalogApi'
-import { profileApi } from '../../api/profileApi'
-import type { AddressResponse, DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
+import type { DeliveryAddressResponse, OrderItemResponse } from '../../api/types'
 import type { Exchangeable } from '../../api/exchangesApi'
 import { usePermissions } from '../../context/PermissionContext'
 import Modal from '../../components/ui/Modal'
+import { describeApiError } from '../../api/client'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import PickupProgress from './PickupProgress'
+import PickupAddressPicker from './PickupAddressPicker'
+import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from './pickupAddress'
+import { RETURN_WINDOW_DAYS, allocateUnits, dayText, maxUnits, onlyFraction, policyError } from './returnUnits'
 
 const money = (value: number) => value.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
 const field = 'w-full rounded-xl border border-brand-dark/20 px-3 py-2'
@@ -21,13 +27,12 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   const [selected, setSelected] = useState<SalesReturn | null>(null)
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [reasons, setReasons] = useState<Record<string, ReturnReason | ''>>({})
-  const [reason, setReason] = useState(''), [cancelReason, setCancelReason] = useState(''), [error, setError] = useState('')
+  const [reason, setReason] = useState(''), [cancelReason, setCancelReason] = useState(''), [confirmCancel, setConfirmCancel] = useState(false), [error, setError] = useState('')
   const [units, setUnits] = useState<Record<string, string>>({})
-  const [method, setMethod] = useState<ReturnCollection['method']>('STAFF_PICKUP')
-  const [addresses, setAddresses] = useState<AddressResponse[]>([]), [addressId, setAddressId] = useState('')
-  const [addressError, setAddressError] = useState(''), [addressesLoading, setAddressesLoading] = useState(false)
-  const [address, setAddress] = useState<PickupAddress>({ recipientName: deliveryAddress?.recipientName ?? '', recipientPhone: deliveryAddress?.recipientPhone ?? '', addressLine: deliveryAddress?.addressLine ?? '', province: deliveryAddress?.province ?? '', ward: deliveryAddress?.ward ?? '', district: deliveryAddress?.district ?? '', latitude: deliveryAddress?.latitude, longitude: deliveryAddress?.longitude })
-  const canRead = has('MY_RETURNS.READ'), canCreate = has('MY_RETURNS.CREATE'), canReadProfile = has('MY_PROFILE.READ')
+  const method = 'STAFF_PICKUP' as const
+  const { addresses, addressId, setAddressId, error: addressError, loading: addressesLoading } = usePickupAddresses(creating)
+  const [address, setAddress] = useState<PickupAddress>(() => pickupAddressFrom(deliveryAddress))
+  const canRead = has('MY_RETURNS.READ'), canCreate = has('MY_RETURNS.CREATE')
   const selectedId = selected?.id
   useEffect(() => {
     if (!canRead && !canCreate) { setLoading(false); return }
@@ -60,18 +65,6 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
     })
     return () => { active = false }
   }, [creating, selectedId, orderItems])
-  useEffect(() => {
-    if (!creating || !canReadProfile) return
-    let active = true
-    setAddressesLoading(true); setAddressError('')
-    profileApi.getAddresses().then(rows => {
-      if (!active) return
-      setAddresses(rows)
-      setAddressId(previous => rows.some(a => a.id === previous) ? previous : rows.find(a => a.isDefault)?.id || rows[0]?.id || '')
-    }).catch(e => { if (active) { setAddresses([]); setAddressId(''); setAddressError(message(e, 'Không tải được sổ địa chỉ. Bạn có thể nhập địa chỉ bên dưới.')) } })
-      .finally(() => { if (active) setAddressesLoading(false) })
-    return () => { active = false }
-  }, [creating, canReadProfile])
   const unit = (itemId: string) => units[orderItems.find(i => i.id === itemId)?.storeProductId ?? ''] ?? 'đơn vị nhỏ nhất'
   const refresh = () => { setRevision(v => v + 1); onChanged() }
   const open = async (id: string) => {
@@ -84,38 +77,35 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   }
   const submit = async () => {
     if (busy || !source) return
+    // Store policy: whole selling units per item, spread over the item's lots in order (a bag may come from two lots).
     const items: CreateReturn['items'] = []
     for (const item of source.items) {
-      let total = 0
-      for (const [index, s] of item.sources.entries()) {
-        const key = `${item.orderItemId}:${index}`, quantity = quantities[key] ?? 0
-        if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > s.returnableBaseQuantity) { setError('Số lượng trả phải là số nguyên theo đơn vị nhỏ nhất và không vượt quá số lượng của lô.'); return }
-        total += quantity
-        if (!quantity) continue
-        const code = reasons[key]
-        if (!code || !(code in returnReasons)) { setError(`Chọn lý do cho ${item.productName}, lô ${s.lotNumber ?? index + 1}.`); return }
-        if (code === 'OTHER' && !reason.trim()) { setError('Vui lòng mô tả lý do khác.'); return }
-        items.push({ orderItemId: item.orderItemId, returnedBaseQuantity: quantity, reasonCode: code, originalStockMovementItemId: s.originalStockMovementItemId, deliveryItemLotAllocationId: s.deliveryItemLotAllocationId })
-      }
-      if (!Number.isSafeInteger(total) || total > item.returnableBaseQuantity) { setError(`Số lượng trả ${item.productName} vượt quá số còn được trả.`); return }
+      const units = quantities[item.orderItemId] ?? 0
+      if (!units) continue
+      if (!Number.isSafeInteger(units) || units < 0 || units > maxUnits(item)) { setError(`Số lượng trả ${item.productName} phải là số nguyên, tối đa ${maxUnits(item)} ${packOf(item.orderItemId)}.`); return }
+      const code = reasons[item.orderItemId]
+      if (!code || !(code in returnReasons)) { setError(`Chọn lý do trả ${item.productName}.`); return }
+      if (code === 'OTHER' && !reason.trim()) { setError('Vui lòng mô tả lý do khác.'); return }
+      const lines = allocateUnits(item, units)
+      if (!lines) { setError(`Số lượng trả ${item.productName} vượt quá số còn được trả.`); return }
+      for (const { source: s, base } of lines) items.push({ orderItemId: item.orderItemId, returnedBaseQuantity: base, reasonCode: code, originalStockMovementItemId: s.originalStockMovementItemId, deliveryItemLotAllocationId: s.deliveryItemLotAllocationId })
     }
     if (!items.length) { setError('Chọn ít nhất một sản phẩm cần trả.'); return }
-    if (method === 'STAFF_PICKUP' && !addressId) {
-      if (![address.recipientName, address.recipientPhone, address.addressLine, address.province].every(v => v.trim())) { setError('Nhập đủ tên, số điện thoại và địa chỉ lấy hàng.'); return }
-      if (!/^(?:0[35789]\d{8}|\+84[35789]\d{8})$/.test(address.recipientPhone.trim())) { setError('Số điện thoại lấy hàng chưa hợp lệ.'); return }
-    }
+    const addressProblem = method === 'STAFF_PICKUP' ? pickupAddressProblem(addressId, address) : null
+    if (addressProblem) { setError(addressProblem); return }
     setBusy(true); setError('')
     try {
       const result = await returnsApi.create({ orderId, reasonSummary: reason.trim() || [...new Set(items.map(i => returnReasons[i.reasonCode as ReturnReason]))].join('; '), items, collectionMethod: method,
         ...(method === 'STAFF_PICKUP' ? addressId ? { pickupAddressId: addressId } : { pickupAddress: address } : {}) })
       setCreating(false); setSelected(result); setReason(''); setReasons({}); setQuantities({}); setPage(1); refresh()
-    } catch (e) { setError(message(e, 'Không gửi được yêu cầu trả hàng.')) } finally { setBusy(false) }
+    } catch (e) { setError(policyError(e, 'Không gửi được yêu cầu trả hàng.', 'trả')) } finally { setBusy(false) }
   }
   if (!canRead && !canCreate) return null
-  const available = source?.items.some(i => i.returnableBaseQuantity > 0 && i.sources.some(s => s.returnableBaseQuantity > 0))
+  const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'
+  const available = source?.items.some(i => maxUnits(i) > 0)
   return <section className="mt-8 space-y-4 rounded-2xl border border-brand-dark/15 bg-white p-5 md:p-7">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Trả hàng</h2><p className="mt-1 text-sm text-text-secondary">Gửi yêu cầu, theo dõi lấy hàng, kiểm tra và hoàn tiền.</p></div>{completed && canCreate && <button type="button" disabled={busy || loading || !available} onClick={() => { setCreating(true); setSelected(null); setError('') }} className="rounded-full border border-brand-dark/30 px-4 py-2 disabled:opacity-50">Yêu cầu trả hàng</button>}</div>
-    {completed && source && !available && <p className="text-sm text-text-secondary">Đơn hàng không còn số lượng đủ điều kiện trả.</p>}
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Trả hàng</h2><p className="mt-1 text-sm text-text-secondary">Gửi yêu cầu, theo dõi lấy hàng, kiểm tra và hoàn tiền.</p></div>{completed && canCreate && <button type="button" disabled={busy || loading || !available} onClick={() => { setCreating(true); setSelected(null); setError('') }} className="focus-ring rounded-full border border-brand-dark/30 px-4 py-2 disabled:opacity-50 transition-colors enabled:hover:border-brand-green enabled:hover:bg-brand-green enabled:hover:text-white">Yêu cầu trả hàng</button>}</div>
+    {completed && source && !available && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{source.returnBlockedReason || 'Đơn hàng không còn số lượng đủ điều kiện trả.'}{source.replacementOrderId && <> <Link className="underline" to={`/orders/${source.replacementOrderId}`}>Mở đơn thay thế {source.replacementOrderNumber}</Link></>}</p>}
     {error && !creating && !selected && <p role="alert" className="text-sm text-red-800">{error} <button type="button" className="underline" onClick={refresh}>Tải lại</button></p>}
     {loading && <p role="status" className="text-sm text-text-secondary">Đang tải trả hàng…</p>}
     {list.map(item => <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)} className="flex w-full flex-wrap justify-between gap-2 rounded-xl border p-4 text-left hover:bg-emerald-50"><span className="font-medium">{item.returnNumber}</span><span>{returnStatus[item.status] ?? item.status}</span></button>)}
@@ -123,33 +113,27 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
     {pages > 1 && <nav aria-label="Phân trang trả hàng" className="flex gap-4"><button disabled={page <= 1 || busy || loading} onClick={() => setPage(page - 1)}>Trang trước</button><span>{page}/{pages}</span><button disabled={page >= pages || busy || loading} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
     {creating && source && <Modal title={`Trả hàng · ${source.orderNumber}`} icon="assignment_return" busy={busy} onClose={() => setCreating(false)} footer={<><button disabled={busy} onClick={() => setCreating(false)}>Đóng</button><button form="farmer-return-form" type="submit" disabled={busy || addressesLoading} className="rounded-full bg-brand-dark px-5 py-2 text-white disabled:opacity-50">{busy ? 'Đang gửi…' : 'Gửi yêu cầu trả hàng'}</button></>}>
       <form id="farmer-return-form" className="space-y-5" onSubmit={e => { e.preventDefault(); void submit() }}>
-        <p className="text-sm text-text-secondary">Nhập số lượng theo đơn vị nhỏ nhất của từng lô. Hàng đã trả hoặc đang đổi/trả đã được trừ.</p>
+        <p className="text-sm text-text-secondary">Cửa hàng nhận trả trong {RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng, nguyên quy cách bán (nguyên bao, chai…). Hàng đã trả hoặc đang đổi/trả đã được trừ.</p>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {source.items.map(item => <fieldset key={item.orderItemId} disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">{item.productName}</legend>
-          <p className="text-sm">Đã mua: {item.fulfilledBaseQuantity} {unit(item.orderItemId)} · Còn được trả: {item.returnableBaseQuantity} {unit(item.orderItemId)}</p>
-          <p className="text-xs text-text-secondary">1 {orderItems.find(i => i.id === item.orderItemId)?.packagingName || 'đơn vị bán'} = {item.conversionToBase} {unit(item.orderItemId)}</p>
-          {item.sources.map((s, index) => {
-            if (s.returnableBaseQuantity <= 0 || item.returnableBaseQuantity <= 0) return null
-            const key = `${item.orderItemId}:${index}`, quantity = quantities[key] ?? 0
-            const others = item.sources.reduce((sum, _, n) => sum + (n === index ? 0 : quantities[`${item.orderItemId}:${n}`] ?? 0), 0)
-            const max = Math.max(0, Math.min(s.returnableBaseQuantity, item.returnableBaseQuantity - others))
-            return <div key={key} className="space-y-2 border-t pt-3"><label className="flex items-center justify-between gap-3 text-sm"><span>Lô {s.lotNumber ?? index + 1} · Tối đa {max} {unit(item.orderItemId)}</span><input aria-label={`Số lượng trả ${item.productName}, lô ${s.lotNumber ?? index + 1}`} type="number" min={0} max={max} step={1} className={`${field} max-w-28`} value={quantity} onChange={e => setQuantities(prev => ({ ...prev, [key]: Number(e.target.value) }))} /></label>
-              <label className="block space-y-1 text-sm"><span>Lý do trả lô {s.lotNumber ?? index + 1}</span><select aria-label={`Lý do trả lô ${s.lotNumber ?? index + 1}`} required={quantity > 0} className={field} value={reasons[key] ?? ''} onChange={e => setReasons(prev => ({ ...prev, [key]: e.target.value as ReturnReason | '' }))}><option value="">Chọn lý do</option>{Object.entries(returnReasons).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-            </div>
-          })}
-        </fieldset>)}
+        {source.items.map(item => {
+          const pack = packOf(item.orderItemId), max = maxUnits(item), units = quantities[item.orderItemId] ?? 0, deadline = dayText(item.returnDeadline)
+          if (item.returnableBaseQuantity <= 0 && !deadline) return null
+          return <fieldset key={item.orderItemId} disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">{item.productName}</legend>
+            <p className="text-sm">Đã nhận: {Math.round(item.fulfilledBaseQuantity / item.conversionToBase * 100) / 100} {pack} · Còn trả được: {max} {pack}</p>
+            {deadline && <p className="text-xs text-text-secondary">{max > 0 ? `Trả đến hết ngày ${deadline}` : `Hạn trả đã hết ngày ${deadline}`}</p>}
+            {onlyFraction(item) && <p className="text-sm text-amber-800">Chỉ còn phần lẻ, không đủ một {pack}. Cửa hàng chỉ nhận trả nguyên quy cách bán.</p>}
+            {max > 0 && <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-sm"><span>Số {pack} muốn trả (tối đa {max})</span><input aria-label={`Số lượng trả ${item.productName}`} type="number" min={0} max={max} step={1} className={field} value={units} onChange={e => setQuantities(prev => ({ ...prev, [item.orderItemId]: Number(e.target.value) }))} /></label>
+              <label className="block space-y-1 text-sm"><span>Lý do trả</span><select aria-label={`Lý do trả ${item.productName}`} required={units > 0} className={field} value={reasons[item.orderItemId] ?? ''} onChange={e => setReasons(prev => ({ ...prev, [item.orderItemId]: e.target.value as ReturnReason | '' }))}><option value="">Chọn lý do</option>{Object.entries(returnReasons).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
+            </div>}
+          </fieldset>
+        })}
         <label className="block space-y-2 text-sm font-medium"><span>Mô tả thêm (bắt buộc nếu chọn lý do khác)</span><textarea maxLength={1000} rows={3} disabled={busy} className={field} value={reason} onChange={e => setReason(e.target.value)} /></label>
         <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách gửi hàng trả</legend>
-          <label className="block space-y-1 text-sm"><span>Hình thức trả hàng</span><select className={field} value={method} onChange={e => setMethod(e.target.value as ReturnCollection['method'])}><option value="STAFF_PICKUP">Nhờ nhân viên đến lấy</option><option value="STORE_DROP_OFF">Tự mang đến cửa hàng</option></select></label>
+          <p className="text-sm">Nhân viên cửa hàng sẽ đến lấy hàng theo địa chỉ bạn chọn. Nếu mang hàng trực tiếp đến quầy, hãy nhờ nhân viên lập phiếu trả từ đơn gốc.</p>
           {method === 'STAFF_PICKUP' && <>
-            <h3 className="font-medium">Địa chỉ lấy hàng</h3>
-            {addressesLoading && <p role="status" className="text-sm">Đang tải sổ địa chỉ…</p>}
-            {addressError && <p role="alert" className="text-sm text-red-800">{addressError} Bạn có thể nhập địa chỉ bên dưới.</p>}
-            {addresses.length > 0 && <label className="block space-y-1 text-sm"><span>Chọn địa chỉ lấy hàng</span><select className={field} value={addressId} onChange={e => setAddressId(e.target.value)}><option value="">Nhập địa chỉ khác</option>{addresses.map(a => <option key={a.id} value={a.id}>{a.recipientName} · {addressText(a)}</option>)}</select></label>}
-            {addressId ? <p className="text-sm">{addresses.find(a => a.id === addressId)?.recipientPhone}</p> : <div className="grid gap-3 sm:grid-cols-2">{([
-              ['recipientName', 'Người giao hàng trả', 150, true], ['recipientPhone', 'Số điện thoại lấy hàng', 20, true], ['addressLine', 'Số nhà, đường, ấp', 500, true], ['province', 'Tỉnh/thành phố', 150, true], ['district', 'Quận/huyện', 150, false], ['ward', 'Phường/xã', 150, false],
-            ] as const).map(([key, label, maxLength, required]) => <label key={key} className="block space-y-1 text-sm"><span>{label}{required && ' *'}</span><input className={field} type={key === 'recipientPhone' ? 'tel' : 'text'} required={required} maxLength={maxLength} value={address[key] ?? ''} onChange={e => setAddress(prev => ({ ...prev, [key]: e.target.value, ...(key === 'addressLine' || key === 'province' || key === 'district' || key === 'ward' ? { latitude: null, longitude: null } : {}) }))} /></label>)}</div>}
-            <p className="text-xs text-text-secondary">Cửa hàng sẽ phân công nhân viên sau khi duyệt. Bạn xem tên và số điện thoại tại chi tiết yêu cầu.</p>
+            <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
+              hint="Cửa hàng sẽ phân công nhân viên sau khi duyệt. Bạn xem tên và số điện thoại tại chi tiết yêu cầu." />
           </>}
         </fieldset>
       </form>
@@ -158,10 +142,16 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
       <div className="space-y-5"><span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">{returnStatus[selected.status] ?? selected.status}</span><p>Lý do: {selected.reasonSummary ?? '—'}</p>
         {selected.collection?.method === 'STAFF_PICKUP' ? <div className="space-y-2 rounded-xl border p-4"><h3 className="font-semibold">Lấy hàng tại địa chỉ</h3>{selected.collection.address && <><p>{selected.collection.address.recipientName} · {selected.collection.address.recipientPhone}</p><p>{addressText(selected.collection.address)}</p></>}
           {selected.collection.assignedTo ? <p>Nhân viên đến lấy: <strong>{selected.collection.assignedTo.fullName}</strong>{selected.collection.assignedTo.phoneNumber && <> · <a className="underline" href={`tel:${selected.collection.assignedTo.phoneNumber}`}>{selected.collection.assignedTo.phoneNumber}</a></>}</p> : !['CANCELLED', 'REJECTED', 'COMPLETED'].includes(selected.status) && <p className="text-sm text-text-secondary">Chờ cửa hàng phân công người đến lấy.</p>}
-        </div> : <p className="text-sm text-text-secondary">Hình thức trả hàng: tự mang đến cửa hàng.</p>}
+          <PickupProgress status={selected.status} pickups={selected.collection.pickups ?? []} />
+        </div> : <><p className="text-sm text-text-secondary">Hình thức trả hàng: tự mang đến cửa hàng.</p><PickupProgress status={selected.status} pickups={selected.collection?.pickups ?? []} /></>}
         <div className="grid gap-3 sm:grid-cols-2"><p>Giá trị hàng trả: <strong>{money(selected.totalReturnAmount)}</strong></p><p>Giảm công nợ: <strong>{money(selected.totalDebtAdjustment)}</strong></p><p>Số tiền cần hoàn: <strong>{money(selected.totalRefundAmount)}</strong></p><p>Đã hoàn: <strong>{money(selected.refunds.filter(r => r.status === 'COMPLETED').reduce((total, r) => total + r.amount, 0))}</strong></p></div>
-        <ul className="divide-y">{selected.items.map(item => <li key={item.id} className="py-3"><strong>{orderItems.find(i => i.id === item.orderItemId)?.productName ?? 'Sản phẩm trong đơn'}</strong><p className="text-sm text-text-secondary">{item.returnedBaseQuantity} {unit(item.orderItemId)} · {returnReasons[item.reasonCode as ReturnReason] ?? item.reasonCode}{item.inspectionNote && ` · ${item.inspectionNote}`}</p></li>)}</ul>
-        {selected.status === 'REQUESTED' && has('MY_RETURNS.CANCEL') && <div className="space-y-3"><label className="block text-sm">Lý do hủy<input className={field} value={cancelReason} maxLength={1000} onChange={e => setCancelReason(e.target.value)} disabled={busy} /></label><button disabled={busy || !cancelReason.trim()} className="text-red-800 disabled:opacity-50" onClick={async () => { if (!window.confirm('Xác nhận hủy yêu cầu trả hàng?')) return; setBusy(true); try { setSelected(await returnsApi.cancel(selected.id, cancelReason.trim())); refresh() } catch (e) { setError(message(e, 'Không hủy được yêu cầu.')) } finally { setBusy(false) } }}>Hủy yêu cầu trả hàng</button></div>}
+        <ul className="divide-y">{selected.items.map(item => <li key={item.id} className="py-3"><strong>{orderItems.find(i => i.id === item.orderItemId)?.productName ?? 'Sản phẩm trong đơn'}</strong><p className="text-sm text-text-secondary">{item.returnedBaseQuantity} {unit(item.orderItemId)} · {returnReasons[item.reasonCode as ReturnReason] ?? item.reasonCode}{item.inspectionNote && ` · ${item.inspectionNote}`}</p>{item.conditionStatus === 'STORE_FAULT' && <p className="text-sm text-emerald-800">Lỗi cửa hàng — được giảm nợ/hoàn tiền.</p>}{item.conditionStatus !== 'PENDING_INSPECTION' && item.inventoryDisposition === 'NONE' && <p className="text-sm text-red-800">Không được nhận trả, không giảm nợ/hoàn tiền.</p>}</li>)}</ul>
+        {selected.status === 'REQUESTED' && has('MY_RETURNS.CANCEL') && <div className="space-y-3"><label className="block text-sm">Lý do hủy<input className={field} value={cancelReason} maxLength={1000} onChange={e => setCancelReason(e.target.value)} disabled={busy} /></label><button disabled={busy || !cancelReason.trim()} className="text-red-800 disabled:opacity-50" onClick={() => setConfirmCancel(true)}>Hủy yêu cầu trả hàng</button></div>}
+        {confirmCancel && selected.status === 'REQUESTED' && <ConfirmDialog title="Hủy yêu cầu trả hàng?" icon="cancel" danger confirmLabel="Hủy yêu cầu" busyLabel="Đang hủy…" cancelLabel="Giữ yêu cầu" onClose={() => setConfirmCancel(false)} describeError={e => describeApiError(e, 'Không hủy được yêu cầu.')}
+          onConfirm={async () => { const updated = await returnsApi.cancel(selected.id, cancelReason.trim()); setConfirmCancel(false); setSelected(updated); refresh() }}>
+          <div className="rounded-xl bg-brand-light px-4 py-3 text-text-primary"><p className="font-medium">{selected.returnNumber}</p><p className="mt-0.5 text-sm text-text-secondary">Lý do hủy: {cancelReason.trim()}</p></div>
+          <p>Cửa hàng sẽ không lấy hàng và không hoàn tiền hay giảm công nợ cho yêu cầu này. Nếu vẫn muốn trả, bác gửi yêu cầu mới khi đơn còn trong hạn trả.</p>
+        </ConfirmDialog>}
         {error && <p role="alert" className="text-red-800">{error}</p>}<button disabled={busy} className="underline" onClick={() => void open(selected.id)}>Làm mới tiến trình</button>
       </div>
     </Modal>}

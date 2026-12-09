@@ -57,7 +57,7 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
 
       <div className="mt-8 flex items-end justify-between gap-6 flex-wrap">
         <div>
-          <p className="text-[15px] text-white/75">Dư nợ hiện tại</p>
+          <p className="text-[15px] text-white/75">Đã dùng (còn phải trả)</p>
           <p className="mt-1 text-[length:var(--type-display)] leading-none font-light tracking-tight">{formatVnd(outstanding)}</p>
         </div>
         {credit && (

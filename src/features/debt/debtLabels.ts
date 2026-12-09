@@ -8,7 +8,7 @@ export const ENTRY_STATUS: Record<DebtEntryStatus, { label: string; tone: Tone }
   OPEN: { label: 'Chưa trả', tone: 'pending' },
   PARTIALLY_PAID: { label: 'Đã trả một phần', tone: 'progress' },
   PAID: { label: 'Đã tất toán', tone: 'success' },
-  DISPUTED: { label: 'Đang khiếu nại', tone: 'danger' },
+  DISPUTED: { label: 'Đang khiếu nại', tone: 'pending' },
   ADJUSTED: { label: 'Đã điều chỉnh', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'neutral' },
 }
@@ -59,11 +59,19 @@ export const REASON_CODE_LABEL: Record<string, string> = {
   KHAC: 'Lý do khác',
 }
 
+// Why a farmer may ask for more time; the server accepts only these four codes.
+export const EXTENSION_REASONS: { code: string; label: string }[] = [
+  { code: 'MAT_MUA', label: REASON_CODE_LABEL.MAT_MUA },
+  { code: 'THIEN_TAI', label: REASON_CODE_LABEL.THIEN_TAI },
+  { code: 'KHO_KHAN', label: REASON_CODE_LABEL.KHO_KHAN },
+  { code: 'KHAC', label: REASON_CODE_LABEL.KHAC },
+]
+
 // Whether a debt is still within its due date. Text and icon always go with the colour.
 export const DUE_STATE: Record<DueState, { label: string; tone: Tone; icon: string }> = {
   NOT_DUE: { label: 'Chưa đến hạn', tone: 'neutral', icon: 'schedule' },
   DUE_SOON: { label: 'Sắp đến hạn', tone: 'pending', icon: 'history' },
-  OVERDUE: { label: 'Đã qua hạn', tone: 'danger', icon: 'error' },
+  OVERDUE: { label: 'Đã qua hạn', tone: 'pending', icon: 'schedule' },
 }
 
 export const DUE_STATE_FILTERS: { value: DueState | 'ALL'; label: string }[] = [

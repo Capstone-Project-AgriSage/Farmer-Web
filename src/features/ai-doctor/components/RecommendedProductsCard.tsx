@@ -33,7 +33,7 @@ export default function RecommendedProductsCard({ result, caseId }: RecommendedP
       <div className="bg-white border border-brand-dark/15 rounded-[var(--radius-surface)] p-6" data-testid="diagnosis-no-products">
         <Heading icon="storefront">Chưa gợi ý thuốc</Heading>
         <p className="mt-3 text-[15px] text-text-secondary leading-relaxed">
-          AI chưa chắc chắn nên chưa gợi ý thuốc hay sản phẩm. Bác chụp lại gần một lá bệnh, hoặc hỏi cửa hàng để được tư vấn.
+          AI chưa chắc chắn nên chưa gợi ý thuốc hay sản phẩm. Bác chụp lại gần chỗ bị bệnh, hoặc hỏi cửa hàng để được tư vấn.
         </p>
       </div>
     )

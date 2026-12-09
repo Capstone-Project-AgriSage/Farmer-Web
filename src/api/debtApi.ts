@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AllocationPreview, DebtAccount, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DueState, PagedResult } from './types'
+import type { AllocationPreview, DebtAccount, DebtExtensionRequest, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DueState, PagedResult } from './types'
 
 export interface MyDebtEntriesQuery {
   status?: DebtEntryStatus
@@ -30,6 +30,15 @@ export const debtApi = {
     method: 'POST',
     body: JSON.stringify({ reason })
   }),
+
+  // The farmer asks the store to extend a debt; one open request per entry.
+  requestExtension: (id: string, body: { reasonCode: string; note: string }) => api<DebtExtensionRequest>(`/api/me/debt-entries/${id}/extension-requests`, {
+    method: 'POST',
+    body: JSON.stringify(body)
+  }),
+
+  // The farmer's own requests, newest first.
+  getExtensionRequests: () => api<DebtExtensionRequest[]>('/api/me/debt/extension-requests'),
 
   // Which entries an online repayment of `amount` would settle, oldest due date first.
   previewAllocation: (amount: number) => api<AllocationPreview>(`/api/me/debt/allocation-preview?amount=${amount}`)

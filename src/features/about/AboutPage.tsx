@@ -32,7 +32,7 @@ const values = [
   {
     icon: 'psychology',
     title: 'Công nghệ AI đồng hành',
-    desc: 'Bác sĩ cây trồng AI chẩn đoán bệnh hại qua ảnh chụp trong 3 giây, hỗ trợ miễn phí trọn đời cho nông hộ.',
+    desc: 'Bác sĩ cây trồng AI chẩn đoán bệnh hại qua ảnh chụp, miễn phí cho nông hộ. Kết quả chỉ để tham khảo.',
   },
   {
     icon: 'credit_score',

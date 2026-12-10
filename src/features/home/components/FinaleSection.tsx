@@ -40,7 +40,7 @@ export default function FinaleSection() {
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link to="/ai-doctor" className={secondary}>
-                Chẩn đoán bệnh lúa
+                Chẩn đoán bệnh cây
               </Link>
             </>
           ) : (

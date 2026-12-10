@@ -89,7 +89,7 @@ export default function ExtensionModal({ entry, onClose, onRequested }: Extensio
             id="extension-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="VD: Lúa bị ngập, xin dời trả sang vụ sau..."
+            placeholder="VD: Ruộng bị ngập, xin dời trả sang vụ sau..."
             rows={4}
             maxLength={500}
             disabled={submitting}

@@ -208,8 +208,8 @@ export default function AdvisoryProblemPage() {
 
             {isRice && (
             <div>
-              <p className="text-[15px] text-text-primary">Lúa đang ở giai đoạn</p>
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Giai đoạn của lúa">
+              <p className="text-[15px] text-text-primary">Cây đang ở giai đoạn</p>
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Giai đoạn của cây">
                 <button
                   type="button"
                   onClick={() => pickStage(undefined)}

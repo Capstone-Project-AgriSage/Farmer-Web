@@ -35,7 +35,7 @@ async function fixture(options = {}) {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
     if (!path.startsWith('/api/')) return route.continue()
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-    if (path === '/api/me/permissions') return json({ role: 'FARMER', permissions: ['MY_ORDERS.READ', 'MY_EXCHANGES.READ', 'MY_EXCHANGES.CREATE', 'MY_EXCHANGES.CANCEL', 'MY_PROFILE.READ', 'MY_PAYMENTS.CREATE'] })
+    if (path === '/api/me/permissions') return json({ role: 'FARMER', permissions: ['MY_ORDERS.READ', 'MY_EXCHANGES.READ', 'MY_EXCHANGES.CREATE', 'MY_EXCHANGES.CANCEL', 'MY_PROFILE.READ', 'MY_PAYMENTS.CREATE', ...(state.withReturns ? ['MY_RETURNS.READ', 'MY_RETURNS.CREATE'] : [])] })
     if (path === '/api/me/profile') return json({ userId: id(90), fullName: saved.recipientName, phoneNumber: saved.recipientPhone })
     if (path === '/api/me/addresses') return json(state.addresses || [saved])
     if (path === '/api/me/notifications/unread-count') return json({ count: 0 })
@@ -48,6 +48,11 @@ async function fixture(options = {}) {
         return json(product)
       }
     }
+    if (path === '/api/me/exchanges/check-replacements') {
+      if (req.postDataJSON().replacements.some(p => p.quantity > 5)) return json({ detail: 'Not enough sellable replacement stock.' }, 422)
+      return route.fulfill({ status: 204 })
+    }
+    if (path === '/api/files/return-evidence') return json({ url: 'https://proof.test/exchange-photo.png' })
     if (path === '/api/catalog/products') return json({ items: [{ id: fungicide, name: 'Thuốc trừ nấm' }], totalCount: 1, totalPages: 1, page: 1, pageSize: 20 })
     if (path === `/api/catalog/products/${fungicide}`) return json({ id: fungicide, name: 'Thuốc trừ nấm', packagings: [{ id: bottle, packagingName: 'Chai 500 ml', unitName: 'Chai', conversionToBase: 500, price: 450000, isBaseUnit: false }] })
     if (path === `/api/catalog/products/${productId}`) return json({ id: productId, name: 'Phân NPK', packagings: [{ id: id(6), unitName: 'Kilôgam', symbol: 'kg', conversionToBase: 1, isBaseUnit: true }] })
@@ -60,7 +65,7 @@ async function fixture(options = {}) {
       if (state.failCreate > 0) { state.failCreate--; return json({ detail: 'Máy chủ đang bận, vui lòng thử lại.' }, 503) }
       const atHome = body.method === 'AT_HOME'
       const result = exchange(50, { method: body.method || 'IN_STORE', refundMethod: atHome ? body.refundMethod : null, refundBank: body.refundBank || null },
-        { collection: atHome ? { method: 'STAFF_PICKUP', address: body.pickupAddress || structuredClone(saved), assignedTo: null, assignedAt: null, pickups: [] } : null })
+        { evidenceImageUrl: body.evidenceImageUrl, collection: atHome ? { method: 'STAFF_PICKUP', address: body.pickupAddress || structuredClone(saved), assignedTo: null, assignedAt: null, pickups: [] } : null })
       state.records.unshift(result); return json(result, 201)
     }
     if (path.startsWith('/api/me/exchanges/')) {
@@ -72,7 +77,7 @@ async function fixture(options = {}) {
       return json({ paymentId: id(70), paymentNumber: 'PM-1', amount: 120000, checkoutUrl: `${base}/__payos-mock`, qrCode: null, expiresAt: now, status: 'PENDING' })
     }
     if (path === '/api/me/returns') return json({ items: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 10 })
-    if (path.endsWith('/returnable')) return json(source)
+    if (path.endsWith('/returnable')) return json(state.source || source)
     if (path === `/api/me/orders/${orderId}`) return json(state.order || order)
     if (path.endsWith('/deliveries')) return json([])
     if (path.endsWith('/payments')) return json({ payments: [], refunds: [], orderTotal: 500000, paidAmount: 500000, remainingToPay: 0 })
@@ -95,9 +100,43 @@ async function fillForm(f) {
   await f.panel.getByLabel('Quy cách thay thế').waitFor()
   await f.panel.getByRole('button', { name: 'Thêm', exact: true }).click()
   await f.panel.getByLabel('Lý do đổi hàng').fill('Cần thuốc trị nấm')
+  await f.panel.locator('input[type=file]').setInputFiles({ name: 'goods.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) })
 }
 const submit = f => f.panel.getByRole('button', { name: 'Gửi yêu cầu đổi hàng', exact: true }).click()
 try {
+  {
+    const blocked = 'Đơn thay thế từ đổi hàng không được trả hoặc đổi tiếp.'
+    const f = await fixture({ withReturns: true, source: { ...source, exchangeBlockedReason: blocked, returnBlockedReason: blocked } })
+    await f.panel.getByRole('status').filter({ hasText: blocked }).waitFor()
+    const returns = f.page.locator('section').filter({ has: f.page.getByRole('heading', { name: 'Trả hàng', exact: true }) })
+    await returns.getByRole('status').filter({ hasText: blocked }).waitFor()
+    assert.equal(await f.page.getByRole('button', { name: 'Yêu cầu đổi hàng', exact: true }).count(), 0)
+    assert.equal(await f.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).count(), 0)
+    assert.equal(await f.page.getByRole('dialog').count(), 0)
+    assert.equal(f.state.posts.length, 0)
+    assert.deepEqual(f.state.errors, [])
+    pass('replacement order hides both return and exchange actions even with positive quantities')
+    await f.context.close()
+  }
+  {
+    const f = await fixture()
+    await fillForm(f)
+    const q = f.panel.getByRole('spinbutton', { name: 'Số lượng', exact: true })
+    await q.fill('5')
+    await f.panel.getByRole('button', { name: 'Thêm', exact: true }).click()
+    await f.panel.getByRole('alert').filter({ hasText: 'kho không đủ' }).waitFor()
+    assert.equal(await f.panel.getByText('Thuốc trừ nấm — Chai 500 ml × 1', { exact: true }).count(), 1)
+    await f.panel.getByRole('button', { name: 'Bỏ ảnh', exact: true }).click()
+    await submit(f)
+    await f.panel.getByRole('alert').filter({ hasText: 'chụp hoặc chọn ảnh' }).waitFor()
+    assert.equal(f.state.posts.length, 0)
+    await f.panel.locator('input[type=file]').setInputFiles({ name: 'goods.png', mimeType: 'image/png', buffer: Buffer.from([137,80,78,71,13,10,26,10]) })
+    await submit(f)
+    await f.panel.getByRole('img', { name: 'Ảnh tình trạng hàng đổi', exact: true }).waitFor()
+    assert.equal(f.state.posts[0].evidenceImageUrl, 'https://proof.test/exchange-photo.png')
+    pass('stock check before add, required photo upload and reviewable exchange image')
+    await f.context.close()
+  }
   // The original order contains A/B/C: only the products currently being returned are excluded.
   for (const legacy of [false, true]) {
     const catalog = ['A', 'B', 'C'].map((name, n) => ({ id: id(500 + n), name, packagings: [1, 2].map(pack => ({ id: id(600 + n * 2 + pack), packagingName: `Pack ${pack}`, conversionToBase: 25, price: 250000 })) }))
@@ -135,6 +174,7 @@ try {
     assert.equal(await picker.inputValue(), catalog[2].id)
     await f.panel.getByRole('button', { name: 'Thêm', exact: true }).click()
     await f.panel.getByLabel('Lý do đổi hàng').fill('Đổi một phần đơn hàng')
+    await f.panel.locator('input[type=file]').setInputFiles({ name: 'goods.png', mimeType: 'image/png', buffer: Buffer.from([137,80,78,71,13,10,26,10]) })
     await submit(f)
     await f.panel.getByText('Lý do: Cần thuốc trị nấm').waitFor()
     assert.deepEqual(f.state.posts[0].items.map(i => i.orderItemId), [id(700), id(701)])

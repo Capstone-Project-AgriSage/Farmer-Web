@@ -18,13 +18,14 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
  const [page, setPage] = useState(1); const [list, setList] = useState<ExchangePage | null>(null)
  const [selected, setSelected] = useState<Exchange | null>(null); const [creating, setCreating] = useState(false)
  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [cancelReason, setCancelReason] = useState(''); const [confirmCancel, setConfirmCancel] = useState(false)
- const [eligibility, setEligibility] = useState<Exchangeable | null>(null)
+ const [checked, setChecked] = useState<{ orderId: string; value: Exchangeable } | null>(null)
+ const eligibility = checked?.orderId === orderId ? checked.value : null
  const [paying, setPaying] = useState(false), [payError, setPayError] = useState('')
  const read = hasPermission('MY_EXCHANGES.READ')
  useEffect(() => {
   if (!completed || !hasPermission('MY_EXCHANGES.CREATE')) return
   let active = true
-  exchangesApi.exchangeable(orderId).then(value => { if (active) setEligibility(value) }).catch(e => { if (active) setError(e.message) })
+  exchangesApi.exchangeable(orderId).then(value => { if (active) setChecked({ orderId, value }) }).catch(e => { if (active) setError(e.message) })
   return () => { active = false }
  }, [orderId, completed, hasPermission, list, refreshKey])
  const blocked = eligibility?.exchangeBlockedReason || (eligibility && !eligibility.items.some(i => maxUnits(i) > 0) ? 'Đơn hàng không còn số lượng đủ điều kiện đổi.' : '')
@@ -50,16 +51,17 @@ export default function OrderExchangePanel({ orderId, completed, onChanged, refr
  }
  if (!read && !hasPermission('MY_EXCHANGES.CREATE')) return null
  return <section className="border border-brand-dark/15 rounded-2xl bg-white p-5 md:p-7 space-y-5 mt-8">
-  <div className="flex flex-wrap justify-between items-center gap-3"><h2 className="text-xl font-semibold">Đổi hàng</h2>{completed && hasPermission('MY_EXCHANGES.CREATE') && <button type="button" disabled={!eligibility || Boolean(blocked) || busy} className="focus-ring border border-brand-dark/30 rounded-full px-4 py-2 disabled:opacity-50 transition-colors enabled:hover:border-brand-green enabled:hover:bg-brand-green enabled:hover:text-white" onClick={() => { setCreating(!creating); setSelected(null) }}>{creating ? 'Đóng biểu mẫu' : 'Yêu cầu đổi hàng'}</button>}</div>
+  <div className="flex flex-wrap justify-between items-center gap-3"><h2 className="text-xl font-semibold">Đổi hàng</h2>{completed && hasPermission('MY_EXCHANGES.CREATE') && !blocked && <button type="button" disabled={!eligibility || Boolean(blocked) || busy} className="focus-ring border border-brand-dark/30 rounded-full px-4 py-2 disabled:opacity-50 transition-colors enabled:hover:border-brand-green enabled:hover:bg-brand-green enabled:hover:text-white" onClick={() => { setCreating(!creating); setSelected(null) }}>{creating ? 'Đóng biểu mẫu' : 'Yêu cầu đổi hàng'}</button>}</div>
   <p className="text-sm text-text-secondary">Cửa hàng thu hồi và kiểm tra hàng trước khi giao sản phẩm mới. Hàng đã trả hoặc đang đổi được trừ khỏi số lượng còn đủ điều kiện.</p>
   {blocked && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{blocked}{eligibility?.replacementOrderId && <> <Link className="underline" to={`/orders/${eligibility.replacementOrderId}`}>Mở đơn thay thế {eligibility.replacementOrderNumber}</Link></>}</p>}
   {error && <p role="alert" className="text-red-800 bg-red-50 p-3 rounded-lg">{error}</p>}
-  {creating && <ExchangeRequestForm orderId={orderId} deliveryAddress={deliveryAddress} orderItems={orderItems} onCreated={e => { setCreating(false); setSelected(e); setPage(1); void load(); onChanged?.() }} />}
+  {creating && eligibility && !blocked && <ExchangeRequestForm orderId={orderId} deliveryAddress={deliveryAddress} orderItems={orderItems} onCreated={e => { setCreating(false); setChecked(null); setSelected(e); setPage(1); void load(); onChanged?.() }} />}
   {read && <><div className="space-y-3">{list?.items.map(e => <button type="button" key={e.id} disabled={busy} className="w-full text-left border rounded-xl p-4 flex flex-wrap justify-between gap-2 hover:bg-emerald-50" onClick={() => open(e.id)}><span>{e.returnNumber} · {new Date(e.createdAt).toLocaleDateString('vi-VN')}</span><span>{exchangeStatus[e.status]}</span></button>)}{list?.items.length === 0 && <p className="text-sm text-text-secondary">Chưa có yêu cầu đổi hàng cho đơn này.</p>}</div>
   {list && list.totalPages > 1 && <nav aria-label="Phân trang đổi hàng" className="flex gap-3 items-center"><button type="button" disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>Trang trước</button><span>{page} / {list.totalPages}</span><button type="button" disabled={page >= list.totalPages || busy} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}</>}
   {selected && <div className="border-t pt-5 space-y-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{selected.return.returnNumber} · {exchangeProgress(selected)}</h3><button type="button" disabled={busy} onClick={() => open(selected.id)}>Làm mới</button></div>
    {selected.method === 'AT_HOME' && <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">{exchangeMethod.AT_HOME}</span>}
    <p>Lý do: {selected.reason}</p>
+   {selected.return.evidenceImageUrl && <a href={selected.return.evidenceImageUrl} target="_blank" rel="noreferrer" aria-label="Mở ảnh tình trạng hàng đổi"><img src={selected.return.evidenceImageUrl} alt="Ảnh tình trạng hàng đổi" className="h-40 w-40 rounded-xl border object-cover" /></a>}
    {selected.replacement && selected.replacement.remainingToPay > 0 && <div className="space-y-2 rounded-xl bg-amber-50 p-4 text-amber-950" aria-label="Thanh toán chênh lệch">
     <p className="font-semibold">Cần thanh toán chênh lệch: {money(selected.replacement.remainingToPay)}</p>
     <p className="text-sm">Thanh toán qua payOS. Sau khi nhận tiền, cửa hàng xác nhận và giao hàng mới tới Bác.</p>

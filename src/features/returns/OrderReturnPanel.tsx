@@ -85,6 +85,7 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   }
   const submit = async () => {
     if (busy || !source) return
+    if (source.returnBlockedReason) { setError(source.returnBlockedReason); return }
     // Store policy: whole selling units per item, spread over the item's lots in order (a bag may come from two lots).
     const items: CreateReturn['items'] = []
     for (const item of source.items) {
@@ -112,16 +113,16 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   }
   if (!canRead && !canCreate) return null
   const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'
-  const available = source?.items.some(i => maxUnits(i) > 0)
+  const available = !source?.returnBlockedReason && source?.items.some(i => maxUnits(i) > 0)
   return <section className="mt-8 space-y-4 rounded-2xl border border-brand-dark/15 bg-white p-5 md:p-7">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Trả hàng</h2><p className="mt-1 text-sm text-text-secondary">Gửi yêu cầu, theo dõi lấy hàng, kiểm tra và hoàn tiền.</p></div>{completed && canCreate && <button type="button" disabled={busy || loading || !available} onClick={() => { setCreating(true); setSelected(null); setError('') }} className="focus-ring rounded-full border border-brand-dark/30 px-4 py-2 disabled:opacity-50 transition-colors enabled:hover:border-brand-green enabled:hover:bg-brand-green enabled:hover:text-white">Yêu cầu trả hàng</button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Trả hàng</h2><p className="mt-1 text-sm text-text-secondary">Gửi yêu cầu, theo dõi lấy hàng, kiểm tra và hoàn tiền.</p></div>{completed && canCreate && !source?.returnBlockedReason && <button type="button" disabled={busy || loading || !available} onClick={() => { setCreating(true); setSelected(null); setError('') }} className="focus-ring rounded-full border border-brand-dark/30 px-4 py-2 disabled:opacity-50 transition-colors enabled:hover:border-brand-green enabled:hover:bg-brand-green enabled:hover:text-white">Yêu cầu trả hàng</button>}</div>
     {completed && source && !available && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{source.returnBlockedReason || 'Đơn hàng không còn số lượng đủ điều kiện trả.'}{source.replacementOrderId && <> <Link className="underline" to={`/orders/${source.replacementOrderId}`}>Mở đơn thay thế {source.replacementOrderNumber}</Link></>}</p>}
     {error && !creating && !selected && <p role="alert" className="text-sm text-red-800">{error} <button type="button" className="underline" onClick={refresh}>Tải lại</button></p>}
     {loading && <p role="status" className="text-sm text-text-secondary">Đang tải trả hàng…</p>}
     {list.map(item => <button key={item.id} type="button" disabled={busy} onClick={() => void open(item.id)} className="flex w-full flex-wrap justify-between gap-2 rounded-xl border p-4 text-left hover:bg-emerald-50"><span className="font-medium">{item.returnNumber}</span><span>{returnStatus[item.status] ?? item.status}</span></button>)}
     {canRead && !loading && !error && !list.length && <p className="text-sm text-text-secondary">Chưa có yêu cầu trả hàng cho đơn này.</p>}
     {pages > 1 && <nav aria-label="Phân trang trả hàng" className="flex gap-4"><button disabled={page <= 1 || busy || loading} onClick={() => setPage(page - 1)}>Trang trước</button><span>{page}/{pages}</span><button disabled={page >= pages || busy || loading} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
-    {creating && source && <Modal title={`Trả hàng · ${source.orderNumber}`} icon="assignment_return" busy={busy} onClose={() => setCreating(false)} footer={<><button disabled={busy} onClick={() => setCreating(false)}>Đóng</button><button form="farmer-return-form" type="submit" disabled={busy || addressesLoading} className="rounded-full bg-brand-dark px-5 py-2 text-white disabled:opacity-50">{busy ? 'Đang gửi…' : 'Gửi yêu cầu trả hàng'}</button></>}>
+    {creating && source && available && !source.returnBlockedReason && <Modal title={`Trả hàng · ${source.orderNumber}`} icon="assignment_return" busy={busy} onClose={() => setCreating(false)} footer={<><button disabled={busy} onClick={() => setCreating(false)}>Đóng</button><button form="farmer-return-form" type="submit" disabled={busy || addressesLoading} className="rounded-full bg-brand-dark px-5 py-2 text-white disabled:opacity-50">{busy ? 'Đang gửi…' : 'Gửi yêu cầu trả hàng'}</button></>}>
       <form id="farmer-return-form" className="space-y-5" onSubmit={e => { e.preventDefault(); void submit() }}>
         <p className="text-sm text-text-secondary">Cửa hàng nhận trả trong {RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng, nguyên quy cách bán (nguyên bao, chai…). Hàng đã trả hoặc đang đổi/trả đã được trừ.</p>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}

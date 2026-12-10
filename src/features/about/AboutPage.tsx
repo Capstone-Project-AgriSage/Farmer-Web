@@ -262,11 +262,11 @@ export default function AboutPage() {
                 {isAuthenticated ? 'Bắt đầu' : 'Tham gia'}
               </Reveal>
               <h2 className="text-[length:var(--type-h1)] leading-[var(--type-h1-lh)] font-light tracking-tight text-white">
-                <WordReveal text={isAuthenticated ? 'Thử chẩn đoán bệnh lúa qua ảnh chụp' : 'Sẵn sàng số hóa mùa vụ cùng AgriSage?'} inView />
+                <WordReveal text={isAuthenticated ? 'Thử chẩn đoán bệnh cây qua ảnh chụp' : 'Sẵn sàng số hóa mùa vụ cùng AgriSage?'} inView />
               </h2>
               <Reveal as="p" delay={0.3} y={16} className="mt-5 text-base md:text-lg text-white/80 leading-relaxed">
                 {isAuthenticated
-                  ? 'Chụp ảnh lá lúa, AI cho biết bệnh và cách xử lý ngay; khi AI chưa chắc, bác được khuyên chụp lại hoặc hỏi cửa hàng.'
+                  ? 'Chụp ảnh lá cây, AI cho biết bệnh và cách xử lý ngay; khi AI chưa chắc, bác được khuyên chụp lại hoặc hỏi cửa hàng.'
                   : 'Đăng ký tài khoản để trải nghiệm mua vật tư chính hãng và chẩn đoán AI miễn phí.'}
               </Reveal>
             </div>

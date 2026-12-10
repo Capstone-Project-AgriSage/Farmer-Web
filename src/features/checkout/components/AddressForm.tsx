@@ -394,7 +394,7 @@ export default function AddressForm({
 
           <div className="col-span-6 min-w-0">
             <label htmlFor="checkout-address-detail" className={labelClass}>
-              Địa chỉ cụ thể / Vị trí ruộng lúa <span className="text-status-error">*</span>
+              Địa chỉ cụ thể / Vị trí ruộng vườn <span className="text-status-error">*</span>
             </label>
             <input
               id="checkout-address-detail"

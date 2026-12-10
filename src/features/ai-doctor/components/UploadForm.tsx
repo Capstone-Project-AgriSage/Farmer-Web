@@ -211,7 +211,7 @@ export default function UploadForm({ crops, cropsLoading, cropsError, onReloadCr
       {/* 3. Growth stage: rice only */}
       {isRice && (
       <section className="p-5 sm:p-8 border-t border-brand-dark/15">
-        <StepTitle number="03">Giai đoạn sinh trưởng của lúa</StepTitle>
+        <StepTitle number="03">Giai đoạn sinh trưởng của cây</StepTitle>
         <div role="radiogroup" aria-label="Giai đoạn sinh trưởng" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {riceStageOptions.map((option) => {
             const selected = option.value === stage

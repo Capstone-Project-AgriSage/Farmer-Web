@@ -150,7 +150,7 @@ export default function ProductsPage() {
             <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary mb-3">Cửa hàng vật tư</p>
             <h1 className="text-[length:var(--type-h1)] leading-[var(--type-h1-lh)] font-light tracking-tight text-text-primary">Vật Tư Nông Dược Chính Hãng</h1>
             <p className="text-base text-text-secondary mt-3 max-w-xl leading-relaxed">
-              Phân bón NPK, lúa giống và thuốc BVTV đạt chuẩn VietGAP từ {STORE.shortName}.
+              Phân bón NPK, hạt giống và thuốc BVTV đạt chuẩn VietGAP từ {STORE.shortName}.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 px-4 py-2 border border-brand-dark/20 rounded-full text-[15px] text-text-primary self-start md:self-auto">
@@ -287,8 +287,8 @@ export default function ProductsPage() {
         </div>
 
         <AiDiagnosisCallout
-          title="Chưa rõ ruộng lúa bị bệnh gì để chọn thuốc?"
-          subtitle="Chụp ảnh lá gửi Bác sĩ AI chẩn đoán tức thì trong 3 giây và nhận ngay đơn thuốc chuẩn xác."
+          title="Chưa rõ cây bị bệnh gì để chọn thuốc?"
+          subtitle="Chọn cây rồi gửi ảnh cho Bác sĩ AI. Khi AI chắc chắn, bác nhận được cách xử lý và sản phẩm gợi ý; kết quả chỉ để tham khảo."
         />
       </div>
     </>

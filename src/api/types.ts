@@ -63,17 +63,34 @@ export interface Cart {
 
 export interface CheckoutRequest {
   source: 'FARMER_WEB' | 'FARMER_MOBILE';
-  settlementType: 'FULL_PAYMENT' | 'CREDIT';
+  settlementType: 'FULL_PAYMENT' | 'CREDIT' | 'COD';
   fulfillmentType: 'PICKUP' | 'DELIVERY';
   addressId?: string | null;
   deliveryAddress?: Omit<AddressRequest, 'addressType' | 'isDefault'> | null;
   note?: string | null;
 }
 
+/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note. */
+export interface DebtExtensionRequest {
+  id: string;
+  debtEntryId: string;
+  entryNumber: string;
+  outstandingAmount: number;
+  dueDate: string;
+  reasonCode: string;
+  note: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
 export interface PayOsPaymentRequest {
   paymentContext: 'ORDER_PAYMENT' | 'DEBT_REPAYMENT';
   orderId?: string | null;
   amount?: number | null;
+  /** DEBT_REPAYMENT only: the debt entries the farmer chose to pay; the amounts must add up to `amount`. Omitted = oldest due date first. */
+  allocations?: { debtEntryId: string; amount: number }[];
 }
 
 export interface PayOsPaymentResponse {
@@ -89,9 +106,9 @@ export interface PayOsPaymentResponse {
 
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'PARTIALLY_REFUNDED' | 'REFUNDED'
 
-export type OrderStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'PREPARING' | 'READY_FOR_FULFILLMENT' | 'PARTIALLY_FULFILLED' | 'COMPLETED' | 'CANCELLED' | 'PARTIALLY_CANCELLED'
+export type OrderStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'OUT_FOR_DELIVERY' | 'PREPARING' | 'READY_FOR_FULFILLMENT' | 'PARTIALLY_FULFILLED' | 'COMPLETED' | 'CANCELLED' | 'PARTIALLY_CANCELLED'
 
-export type SettlementType = 'FULL_PAYMENT' | 'CREDIT'
+export type SettlementType = 'FULL_PAYMENT' | 'CREDIT' | 'COD'
 export type FulfillmentType = 'PICKUP' | 'DELIVERY'
 
 export interface DeliveryAddressResponse {

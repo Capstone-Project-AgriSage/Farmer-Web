@@ -1,33 +1,78 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
 import { ApiError, describeApiError } from '../../api/client'
-import type { AllocationPreview } from '../../api/types'
+import type { AllocationPreview, DebtEntryListItem } from '../../api/types'
 import { startDebtRepayment } from '../checkout/payos'
 import Modal from '../../components/ui/Modal'
 import { formatDate } from './debtLabels'
 import { usePermissions } from '../../context/PermissionContext'
 
 interface RepayModalProps {
-  /** The farmer's whole debt: an online repayment is not tied to one entry, the server settles the oldest due date first. */
+  /** The farmer's whole debt. */
   balance: number
   onClose: () => void
 }
 
+type Mode = 'OLDEST' | 'CHOOSE'
+
+const isOpen = (e: DebtEntryListItem) => e.outstandingAmount > 0 && e.status !== 'PAID' && e.status !== 'CANCELLED'
+const cap = (e: DebtEntryListItem) => Math.floor(e.outstandingAmount)
+
 export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const { hasPermission } = usePermissions()
   const maxPayable = Math.floor(balance)
+  const [mode, setMode] = useState<Mode>('OLDEST')
   const [amount, setAmount] = useState(String(maxPayable))
   const [preview, setPreview] = useState<AllocationPreview | null>(null)
+  const [entries, setEntries] = useState<DebtEntryListItem[] | null>(null)
+  const [entriesError, setEntriesError] = useState(false)
+  const [picked, setPicked] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const value = Number(amount)
-  const valid = Number.isInteger(value) && value > 0 && value <= maxPayable
+  const oldestValid = Number.isInteger(value) && value > 0 && value <= maxPayable
+
+  // The open debts, earliest due date first, for the "choose" mode. Loaded when the farmer first asks for it.
+  useEffect(() => {
+    if (mode !== 'CHOOSE' || entries || entriesError) return
+    let cancelled = false
+    debtApi
+      .getEntries({ pageSize: 100 })
+      .then((page) => {
+        if (cancelled) return
+        setEntries(
+          page.items
+            .filter(isOpen)
+            .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.createdAt.localeCompare(b.createdAt)),
+        )
+      })
+      .catch(() => !cancelled && setEntriesError(true))
+    return () => {
+      cancelled = true
+    }
+  }, [mode, entries, entriesError])
+
+  // Choose mode: what is typed per entry, and what is wrong with it.
+  const rows = useMemo(
+    () =>
+      (entries ?? []).map((e) => {
+        const text = picked[e.id] ?? ''
+        const n = Number(text)
+        const problem = text === '' ? null : !Number.isInteger(n) || n <= 0 ? 'whole' : n > cap(e) ? 'over' : null
+        return { entry: e, text, n: text === '' || problem ? 0 : n, problem }
+      }),
+    [entries, picked],
+  )
+  const chosenTotal = rows.reduce((sum, r) => sum + r.n, 0)
+  const chooseValid = rows.length > 0 && chosenTotal > 0 && rows.every((r) => !r.problem)
+
+  const valid = mode === 'OLDEST' ? oldestValid : chooseValid
 
   // Which entries this amount would settle, oldest due date first; asked after a short pause in typing.
   useEffect(() => {
-    if (!valid) {
+    if (mode !== 'OLDEST' || !oldestValid) {
       setPreview(null)
       return
     }
@@ -39,14 +84,19 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [value, valid])
+  }, [mode, value, oldestValid])
 
   const submit = async () => {
     if (!valid || submitting || !hasPermission('MY_PAYMENTS.CREATE')) return
     setSubmitting(true)
     setError(null)
     try {
-      await startDebtRepayment(value) // leaves for payOS; this page is gone after the redirect
+      if (mode === 'CHOOSE') {
+        const allocations = rows.filter((r) => r.n > 0).map((r) => ({ debtEntryId: r.entry.id, amount: r.n }))
+        await startDebtRepayment(chosenTotal, allocations) // leaves for payOS; this page is gone after the redirect
+      } else {
+        await startDebtRepayment(value)
+      }
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 503
@@ -56,6 +106,21 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
       setSubmitting(false)
     }
   }
+
+  const tab = (m: Mode, label: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={mode === m}
+      onClick={() => setMode(m)}
+      disabled={submitting}
+      className={`focus-ring min-h-[44px] px-4 rounded-full text-[15px] transition-colors ${
+        mode === m ? 'bg-brand-dark text-white' : 'text-text-primary hover:bg-brand-light'
+      }`}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <Modal
@@ -84,44 +149,116 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     >
       <div className="space-y-5 text-[15px]">
         <div className="p-4 bg-brand-light border border-brand-dark/15 rounded-[var(--radius-surface)] flex justify-between items-center">
-          <span className="text-text-secondary">Tổng dư nợ hiện tại</span>
+          <span className="text-text-secondary">Tổng số tiền còn phải trả</span>
           <span className="text-xl font-medium text-text-primary">{formatVnd(balance)}</span>
         </div>
 
-        <div>
-          <label htmlFor="repay-amount" className="block text-text-primary mb-2">Số tiền muốn trả (₫)</label>
-          <input
-            id="repay-amount"
-            type="number"
-            min={1}
-            max={maxPayable}
-            step={1}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-invalid={amount !== "" && !valid}
-            aria-describedby={amount !== "" && !valid ? "repay-error" : undefined}
-            className="focus-ring w-full min-h-[52px] rounded-[var(--radius-input)] border border-brand-dark/25 bg-white px-4 text-lg text-text-primary hover:border-brand-dark/60 focus:border-brand-dark transition-colors"
-          />
-          {amount !== "" && !valid && (
-            <p id="repay-error" role="alert" className="mt-2 text-[15px] text-status-error">
-              Nhập số tiền là số nguyên, lớn hơn 0 và không vượt quá {formatVnd(maxPayable)}.
-            </p>
-          )}
+        <div role="tablist" aria-label="Cách trả nợ" className="inline-flex gap-1 p-1 rounded-full border border-brand-dark/20 bg-white">
+          {tab('OLDEST', 'Trừ khoản đến hạn trước')}
+          {tab('CHOOSE', 'Chọn khoản nợ')}
         </div>
 
-        {preview && preview.allocations.length > 0 && (
-          <div className="border border-brand-dark/15 bg-white rounded-[var(--radius-surface)] p-4">
-            <p className="text-text-secondary mb-3">Khoản trả này sẽ trừ vào các khoản nợ theo hạn trả cũ nhất trước:</p>
-            <ul className="space-y-2">
-              {preview.allocations.map((a) => (
-                <li key={a.debtEntryId} className="flex justify-between gap-3">
-                  <span className="text-text-primary">
-                    {a.entryNumber} · hạn {formatDate(a.dueDate)}
-                  </span>
-                  <strong className="text-primary-dark font-medium whitespace-nowrap">- {formatVnd(a.allocatedAmount)}</strong>
-                </li>
-              ))}
-            </ul>
+        {mode === 'OLDEST' && (
+          <>
+            <div>
+              <label htmlFor="repay-amount" className="block text-text-primary mb-2">Số tiền muốn trả (₫)</label>
+              <input
+                id="repay-amount"
+                type="number"
+                min={1}
+                max={maxPayable}
+                step={1}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                aria-invalid={amount !== "" && !oldestValid}
+                aria-describedby={amount !== "" && !oldestValid ? "repay-error" : undefined}
+                className="focus-ring w-full min-h-[52px] rounded-[var(--radius-input)] border border-brand-dark/25 bg-white px-4 text-lg text-text-primary hover:border-brand-dark/60 focus:border-brand-dark transition-colors"
+              />
+              {amount !== "" && !oldestValid && (
+                <p id="repay-error" role="alert" className="mt-2 text-[15px] text-status-error">
+                  Nhập số tiền là số nguyên, lớn hơn 0 và không vượt quá {formatVnd(maxPayable)}.
+                </p>
+              )}
+            </div>
+
+            {preview && preview.allocations.length > 0 && (
+              <div className="border border-brand-dark/15 bg-white rounded-[var(--radius-surface)] p-4">
+                <p className="text-text-secondary mb-3">Khoản trả này sẽ trừ vào các khoản nợ theo hạn trả cũ nhất trước:</p>
+                <ul className="space-y-2">
+                  {preview.allocations.map((a) => (
+                    <li key={a.debtEntryId} className="flex justify-between gap-3">
+                      <span className="text-text-primary">
+                        {a.entryNumber} · hạn {formatDate(a.dueDate)}
+                      </span>
+                      <strong className="text-primary-dark font-medium whitespace-nowrap">- {formatVnd(a.allocatedAmount)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+
+        {mode === 'CHOOSE' && (
+          <div>
+            <p className="text-text-secondary mb-3">Bác nhập số tiền trả cho từng khoản. Tiền chỉ trừ vào đúng các khoản bác chọn.</p>
+            {!entries && !entriesError && <p className="text-text-secondary">Đang tải các khoản nợ…</p>}
+            {entriesError && (
+              <p role="alert" className="text-status-error">
+                Không tải được danh sách khoản nợ. Bác đóng cửa sổ rồi thử lại.
+              </p>
+            )}
+            {entries && entries.length === 0 && <p className="text-text-secondary">Bác không còn khoản nợ nào để trả.</p>}
+            {entries && entries.length > 0 && (
+              <ul className="border border-brand-dark/15 bg-white rounded-[var(--radius-surface)] divide-y divide-brand-dark/10">
+                {rows.map(({ entry, text, problem }) => {
+                  const id = `repay-${entry.id}`
+                  return (
+                    <li key={entry.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <label htmlFor={id} className="block text-text-primary font-medium">{entry.entryNumber}</label>
+                        <span className="text-text-secondary text-sm">
+                          hạn {formatDate(entry.dueDate)} · còn {formatVnd(entry.outstandingAmount)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPicked((p) => ({ ...p, [entry.id]: String(cap(entry)) }))}
+                          disabled={submitting || cap(entry) < 1}
+                          className="focus-ring min-h-[44px] px-3 rounded-full text-sm text-primary-dark hover:bg-brand-light disabled:opacity-45"
+                        >
+                          Trả hết
+                        </button>
+                        <input
+                          id={id}
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={cap(entry)}
+                          step={1}
+                          value={text}
+                          disabled={submitting}
+                          onChange={(e) => setPicked((p) => ({ ...p, [entry.id]: e.target.value }))}
+                          aria-invalid={problem ? true : undefined}
+                          aria-label={`Số tiền trả cho ${entry.entryNumber}`}
+                          className={`focus-ring w-36 min-h-[44px] rounded-[var(--radius-input)] border bg-white px-3 text-right text-[16px] text-text-primary ${problem ? 'border-status-error' : 'border-brand-dark/25'}`}
+                        />
+                      </div>
+                      {problem && (
+                        <p role="alert" className="basis-full text-sm text-status-error">
+                          {problem === 'over' ? `Không trả quá ${formatVnd(cap(entry))} cho khoản này.` : 'Nhập số tiền là số nguyên, lớn hơn 0.'}
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <div className="mt-3 flex justify-between items-baseline gap-3">
+              <span className="text-text-secondary">Tổng bác trả lần này</span>
+              <strong className="text-lg font-medium text-text-primary" data-testid="repay-total">{formatVnd(chosenTotal)}</strong>
+            </div>
           </div>
         )}
 

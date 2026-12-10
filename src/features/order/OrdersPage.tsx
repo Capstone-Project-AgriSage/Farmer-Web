@@ -1,12 +1,13 @@
 import PermissionAction from '../../components/auth/PermissionAction'
 import { usePermissions } from '../../context/PermissionContext'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { formatVnd } from '../../data/format'
 import { ordersApi } from '../../api/ordersApi'
 import { describeApiError } from '../../api/client'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import type { OrderListItem } from '../../api/types'
 import { ORDER_STATUS, TONE_CLASSES, labelOf } from './orderLabels'
 import CancelOrderDialog from './components/CancelOrderDialog'
@@ -31,11 +32,18 @@ export default function OrdersPage() {
     fetchOrders(page)
   }, [page])
 
-  const fetchOrders = async (target: number) => {
+  // Only the latest request may update the list, so a quiet reload cannot put an older page back.
+  const request = useRef(0)
+  const fetchOrders = async (target: number, silent = false) => {
+    const id = ++request.current
     try {
-      setIsLoading(true)
-      setLoadError(null)
+      if (!silent) {
+        setIsLoading(true)
+        setLoadError(null)
+      }
       const res = await ordersApi.getOrders({ page: target, pageSize: PAGE_SIZE })
+      if (id !== request.current) return
+      setLoadError(null)
       // The last order of the last page was cancelled or moved: go back to the new last page.
       if (res.items.length === 0 && target > 1 && res.totalPages > 0) {
         setPage(Math.min(target - 1, res.totalPages))
@@ -46,11 +54,13 @@ export default function OrdersPage() {
       setTotalPages(Math.max(1, res.totalPages))
       setTotalCount(res.totalCount)
     } catch (err) {
-      setLoadError(describeApiError(err, 'Lỗi tải danh sách đơn hàng'))
+      if (id === request.current && !silent) setLoadError(describeApiError(err, 'Lỗi tải danh sách đơn hàng'))
     } finally {
-      setIsLoading(false)
+      if (id === request.current) setIsLoading(false)
     }
   }
+
+  useAutoRefresh(() => fetchOrders(page, true))
 
   const showNotification = (msg: string) => {
     setNotification(msg)
@@ -138,7 +148,7 @@ export default function OrdersPage() {
                         {isNewest && <span className="px-3 py-0.5 rounded-full text-[13px] font-medium bg-brand-dark text-white">Mới nhất</span>}
                       </div>
                       <p className="mt-2 text-[15px] text-text-secondary">
-                        {formatDate(order.createdAt)} · {order.itemCount} sản phẩm · {order.settlementType === 'CREDIT' ? 'Mua chịu' : 'Thanh toán ngay'} ·{' '}
+                        {formatDate(order.createdAt)} · {order.itemCount} sản phẩm · {order.settlementType === 'CREDIT' ? 'Mua chịu' : order.settlementType === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán ngay'} ·{' '}
                         {order.fulfillmentType === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại cửa hàng'}
                       </p>
                     </Link>

@@ -35,7 +35,7 @@ export default function DeliveryInfoCard({ order }: { order: OrderResponse }) {
       </div>
       <div className="mt-4 pt-3 border-t border-brand-dark/10">
         <span className="text-xs tracking-[0.15em]  text-brand-dark/50 block">
-          Địa chỉ nhận hàng &amp; Vị trí ruộng lúa:
+          Địa chỉ nhận hàng &amp; Vị trí ruộng vườn:
         </span>
         <p className="text-brand-dark text-sm mt-1">
           {order.deliveryAddress ? formatAddress(order.deliveryAddress) : 'Nhận tại cửa hàng'}

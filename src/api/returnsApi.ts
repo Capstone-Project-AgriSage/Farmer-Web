@@ -9,17 +9,23 @@ export type PickupAddress = { recipientName: string; recipientPhone: string; add
 export interface ReturnPickupAttempt { id: string; status: 'ASSIGNED' | 'PICKED_UP' | 'FAILED' | 'CANCELLED'; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null }; scheduledAt: string | null; note: string | null; pickedUpAt: string | null; failedAt: string | null; failureReason: string | null; cancelledAt: string | null; cancelReason: string | null; createdAt: string }
 /** Older API answers have no `pickups`. */
 export interface ReturnCollection { method: 'STORE_DROP_OFF' | 'STAFF_PICKUP'; address: DeliveryAddressResponse | null; assignedTo: { storeMemberId: string; fullName: string; phoneNumber: string | null } | null; assignedAt: string | null; pickups?: ReturnPickupAttempt[] }
-export interface CreateReturn { orderId: string; reasonSummary: string; items: ExchangeRequest['items']; collectionMethod: ReturnCollection['method']; pickupAddressId?: string; pickupAddress?: PickupAddress }
+export interface CreateReturn { orderId: string; reasonSummary: string; evidenceImageUrl: string; items: ExchangeRequest['items']; collectionMethod: ReturnCollection['method']; pickupAddressId?: string; pickupAddress?: PickupAddress }
 
 export const returnStatus: Record<string, string> = { REQUESTED: 'Chờ duyệt', APPROVED: 'Đã duyệt', RECEIVED: 'Đã nhận hàng', INSPECTED: 'Đã kiểm tra', PARTIALLY_RESOLVED: 'Đang hoàn tiền', REFUND_PENDING: 'Chờ hoàn tiền', COMPLETED: 'Hoàn thành', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' }
 export interface ReturnSummary { id: string; orderId: string; returnNumber: string; status: string; requestedAt: string; totalReturnAmount: number; totalRefundAmount: number }
 export interface SalesReturn extends ReturnSummary {
+  evidenceImageUrl?: string | null
   reasonSummary: string | null; totalDebtAdjustment: number
   collection?: ReturnCollection | null
   items: { id: string; orderItemId: string; inventoryLotId: string; returnedBaseQuantity: number; reasonCode: string; conditionStatus: string; inventoryDisposition?: string; inspectionNote: string | null }[]
   refunds: { id: string; amount: number; status: string }[]
 }
 export const returnsApi = {
+  uploadEvidence: (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return api<{ url: string }>('/api/files/return-evidence', { method: 'POST', body })
+  },
   returnable: (id: string) => api<Exchangeable>(`/api/me/orders/${id}/returnable`),
   list: async (orderId: string, page: number) => {
     const result = await api<PagedResult<ReturnSummary>>(`/api/me/returns?${new URLSearchParams({ orderId, page: String(page), pageSize: '10' })}`)

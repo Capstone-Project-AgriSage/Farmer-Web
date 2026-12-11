@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cartApi, type AddToCartRequest } from '../api/cartApi'
 import { ApiError, describeApiError } from '../api/client'
 import type { Cart, CartItem } from '../api/types'
@@ -19,7 +19,7 @@ interface CartContextValue {
   updateQuantity: (itemId: string, quantity: number) => Promise<void>
   removeFromCart: (itemId: string) => Promise<void>
   clearCart: () => Promise<void>
-  refreshCart: () => Promise<void>
+  refreshCart: () => Promise<Cart | null>
   showToast: (message: string) => void
 }
 
@@ -44,33 +44,35 @@ export function CartProvider({ children }: { children: ReactNode }) {
     toastTimer.current = setTimeout(() => setToastMessage(null), TOAST_DURATION_MS)
   }
 
-  const refreshCart = async () => {
+  const refreshCart = useCallback(async (): Promise<Cart | null> => {
     const version = ++requestVersion.current
     const token = localStorage.getItem('agrisage.farmer_token')
     if (!isAuthenticated || !canRead) {
       setCart(EMPTY_CART)
       setIsLoading(false)
-      return
+      return EMPTY_CART
     }
     setIsLoading(true)
     try {
       const data = await cartApi.getCart()
-      if (version === requestVersion.current && token === localStorage.getItem('agrisage.farmer_token')) setCart(data)
+      if (version === requestVersion.current && token === localStorage.getItem('agrisage.farmer_token')) { setCart(data); return data }
+      return null
     } catch (err: any) {
       if (err?.status !== 401) {
         console.error('Failed to load cart', err)
       }
       if (version === requestVersion.current) setCart(EMPTY_CART)
+      return null
     } finally {
       if (version === requestVersion.current) setIsLoading(false)
     }
-  }
+  }, [isAuthenticated, canRead])
 
   // The cart lives on the server per farmer: reload it whenever the session changes.
   useEffect(() => {
     refreshCart()
     return () => { requestVersion.current++ }
-  }, [isAuthenticated, canRead])
+  }, [refreshCart])
 
   const cartErrorMessage = (err: unknown, fallback: string) =>
     err instanceof ApiError && err.status === 401
@@ -98,6 +100,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (version !== requestVersion.current || token !== localStorage.getItem('agrisage.farmer_token')) return false
       showToast(cartErrorMessage(err, 'Không thêm được vào giỏ hàng'))
+      if (err instanceof ApiError && err.status === 422) await refreshCart()
       return false
     } finally {
       if (version === requestVersion.current) setIsLoading(false)

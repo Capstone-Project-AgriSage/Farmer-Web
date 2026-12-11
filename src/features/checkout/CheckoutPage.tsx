@@ -81,6 +81,9 @@ export default function CheckoutPage() {
         }
       }
       
+      const fresh = await refreshCart()
+      if (!fresh || !fresh.items.length) throw new Error('Chưa kiểm tra được giỏ hàng. Vui lòng quay lại giỏ và thử lại.')
+      if (fresh.items.some(i => !i.isAvailable || isShortOfStock(i))) throw new Error('Giỏ có sản phẩm hết hàng hoặc vượt tồn. Vui lòng quay lại giỏ để điều chỉnh.')
       const order = await ordersApi.createOrder(payload)
       await refreshCart()
       

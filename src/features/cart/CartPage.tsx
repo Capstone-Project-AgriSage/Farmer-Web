@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import PermissionAction from '../../components/auth/PermissionAction'
 import { Link, useNavigate } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
@@ -8,9 +9,28 @@ import CartSummarySidebar from './components/CartSummarySidebar'
 import { isShortOfStock } from '../../api/types'
 
 export default function CartPage() {
-  const { items, subtotal, updateQuantity, removeFromCart, clearCart } = useCart()
+  const { items, subtotal, updateQuantity, removeFromCart, clearCart, refreshCart, isLoading, showToast } = useCart()
   const navigate = useNavigate()
   useDocumentTitle('Giỏ hàng của tôi')
+  const [checking, setChecking] = useState(false)
+  useEffect(() => { void refreshCart() }, [refreshCart])
+  useEffect(() => {
+    const refresh = () => { if (!isLoading && document.visibilityState === 'visible') void refreshCart() }
+    const timer = window.setInterval(refresh, 20000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
+  }, [refreshCart, isLoading])
+  const checkout = async () => {
+    if (checking || isLoading) return
+    setChecking(true)
+    try {
+      const latest = await refreshCart()
+      if (!latest || !latest.items.length) { showToast('Chưa kiểm tra được giỏ hàng. Vui lòng thử lại.'); return }
+      if (latest.items.some(i => !i.isAvailable || isShortOfStock(i))) { showToast('Giỏ có sản phẩm hết hàng hoặc vượt số lượng còn mua được. Vui lòng kiểm tra lại.'); return }
+      navigate('/checkout')
+    } finally { setChecking(false) }
+  }
 
   const hasUnavailableItem = items.some(item => !item.isAvailable)
   const hasStockShortage = items.some(isShortOfStock)
@@ -124,8 +144,8 @@ export default function CartPage() {
             itemCount={items.length}
             subtotal={subtotal}
             total={subtotal}
-            hasUnavailableItem={hasUnavailableItem || hasStockShortage}
-            onCheckout={() => navigate('/checkout')}
+            hasUnavailableItem={hasUnavailableItem || hasStockShortage || isLoading || checking}
+            onCheckout={() => void checkout()}
           />
         </div>
       </div>

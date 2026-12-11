@@ -54,7 +54,8 @@ export function notificationTarget(item: NotificationItem): string | null {
     case 'PAYMENT': return orderId ? '/orders/' + orderId : data.orderId === null ? '/debt' : '/orders'
     case 'DELIVERY': case 'SALES_RETURN': case 'REFUND': return orderId ? '/orders/' + orderId : '/orders'
     case 'DIAGNOSIS_CASE': return '/ai-doctor/cases/' + data.entityId
-    case 'DEBT_ENTRY': case 'CREDIT_PROFILE': return '/debt'
+    // DEBT_ACCOUNT: milestone reminders (due soon, due today, overdue) group every debt with the same due date.
+    case 'DEBT_ENTRY': case 'DEBT_ACCOUNT': case 'CREDIT_PROFILE': return '/debt'
     default: return null
   }
 }

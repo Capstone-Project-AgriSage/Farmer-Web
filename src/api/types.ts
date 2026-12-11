@@ -48,11 +48,12 @@ export interface CartItem {
   stockStatus?: 'ENOUGH' | 'NOT_ENOUGH' | 'OUT_OF_STOCK' | null;
   // The server's Vietnamese note for a short line, e.g. "Cửa hàng chỉ còn đủ 2 Hộp 6 chai."
   stockNote?: string | null;
+  availableQuantity?: number | null;
 }
 
 // An available line the store cannot cover: checkout refuses it until it is lowered or removed.
-export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus'>): boolean =>
-  item.isAvailable && item.stockStatus != null && item.stockStatus !== 'ENOUGH'
+export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus' | 'availableQuantity' | 'quantity'>): boolean =>
+  item.isAvailable && ((item.availableQuantity != null && item.quantity > item.availableQuantity) || (item.stockStatus != null && item.stockStatus !== 'ENOUGH'))
 
 export interface Cart {
   id: string | null;
@@ -393,6 +394,7 @@ export interface CatalogProductListItem {
 }
 
 export interface CatalogPackaging {
+  availableQuantity?: number;
   id: string;
   unitName: string | null;
   symbol: string | null;

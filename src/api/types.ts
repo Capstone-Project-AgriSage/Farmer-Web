@@ -71,7 +71,8 @@ export interface CheckoutRequest {
   note?: string | null;
 }
 
-/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note. */
+/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note.
+ * CLOSED: nothing was owed any more (paid, returned, reduced or written off), so the request closed by itself. */
 export interface DebtExtensionRequest {
   id: string;
   debtEntryId: string;
@@ -80,7 +81,7 @@ export interface DebtExtensionRequest {
   dueDate: string;
   reasonCode: string;
   note: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CLOSED';
   requestedAt: string;
   decidedAt: string | null;
   decisionNote: string | null;
@@ -317,6 +318,8 @@ export interface DebtEntryListItem {
   orderNumber: string | null;
   originalAmount: number;
   totalPaid: number;
+  /** Returns, reductions and write-offs: originalAmount = totalPaid + reducedAmount + outstandingAmount (absent on an older API). */
+  reducedAmount?: number;
   outstandingAmount: number;
   dueDate: string;
   isOverdue: boolean;

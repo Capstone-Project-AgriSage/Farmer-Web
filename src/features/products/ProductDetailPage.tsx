@@ -17,7 +17,7 @@ import { isCatalogId, sellablePackagings, toProductCard, toProductDetail } from 
 export default function ProductDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { addToCart } = useCart()
+  const { addToCart, showToast } = useCart()
   const [detail, setDetail] = useState<CatalogProduct | null>(null)
   const [crossSell, setCrossSell] = useState<Product[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -97,9 +97,15 @@ export default function ProductDetailPage() {
   const handleAdd = async (goToCart: boolean) => {
     if (!packagingId) return
     setIsAdding(true)
-    const ok = await addToCart({ storeProductId: detail.id, productPackagingId: packagingId, quantity }, detail.name)
-    setIsAdding(false)
-    if (ok && goToCart) navigate('/cart')
+    try {
+      const latest = await catalogApi.getProduct(detail.id)
+      setDetail(latest)
+      const available = latest.packagings.find(p => p.id === packagingId)?.availableQuantity
+      if (available != null && quantity > available) { showToast(available === 0 ? 'Quy cách này đã hết hàng.' : 'Chỉ còn mua được ' + available + ' theo quy cách đã chọn.'); return }
+      const ok = await addToCart({ storeProductId: detail.id, productPackagingId: packagingId, quantity }, detail.name)
+      if (ok && goToCart) navigate('/cart')
+    } catch (e) { showToast(describeApiError(e, 'Chưa kiểm tra được tồn kho. Vui lòng thử lại.')) }
+    finally { setIsAdding(false) }
   }
 
   return (

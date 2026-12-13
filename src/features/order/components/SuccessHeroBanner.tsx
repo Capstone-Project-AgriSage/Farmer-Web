@@ -22,7 +22,7 @@ export default function SuccessHeroBanner({ order }: { order: OrderResponse }) {
         <p className="text-sm sm:text-base text-brand-dark/60 mt-2 leading-relaxed">
           Đơn hàng <strong className="text-brand-dark font-helvetica-neue text-base">{order.orderNumber}</strong> của
           Bác đã được tiếp nhận thành công trên hệ sinh thái AgriSage. Bộ phận kho vận đang xuất
-          bao bì và chuẩn bị điều phương tiện giao vật tư đến tận bờ ruộng lúa.
+          bao bì và chuẩn bị điều phương tiện giao vật tư đến tận ruộng vườn.
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mt-6 pt-6 border-t border-brand-dark/10">
           <div className="bg-brand-cream p-3 border border-brand-dark/10 text-left">

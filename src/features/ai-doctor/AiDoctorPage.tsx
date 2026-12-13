@@ -13,7 +13,7 @@ import HotlineCard from './components/HotlineCard'
 import RecommendedProductsCard from './components/RecommendedProductsCard'
 
 export default function AiDoctorPage() {
-  useDocumentTitle('Bác sĩ cây trồng AI - Lúa Chuyên Biệt')
+  useDocumentTitle('Bác sĩ cây trồng AI')
   const motionPolicy = useMotionPolicy()
   const navigate = useNavigate()
   const location = useLocation()
@@ -42,7 +42,7 @@ export default function AiDoctorPage() {
             <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary mb-3">Chẩn đoán AI · Chọn cây rồi gửi ảnh lá</p>
             <h1 className="text-[length:var(--type-h1)] leading-[var(--type-h1-lh)] font-light tracking-tight text-text-primary">Bác Sĩ Cây Trồng AI</h1>
             <p className="mt-3 text-base text-text-secondary leading-relaxed">
-              Bác chọn cây (lúa, sầu riêng, cà phê...) rồi gửi ảnh lá: AI chỉ đối chiếu với các bệnh của cây đó và cho kết quả ngay, kèm cách xử lý và sản
+              Bác chọn cây (sầu riêng, cà phê, xoài...) rồi gửi ảnh lá: AI chỉ đối chiếu với các bệnh của cây đó và cho kết quả ngay, kèm cách xử lý và sản
               phẩm gợi ý khi AI chắc chắn. Kết quả do AI dự đoán, chỉ để tham khảo.
             </p>
           </div>

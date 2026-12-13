@@ -29,6 +29,9 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
   const isClosed = entry.status === 'PAID' || entry.status === 'CANCELLED'
   const extensionPending = extension?.status === 'PENDING'
   const extensionRejected = extension?.status === 'REJECTED'
+  const extensionClosed = extension?.status === 'CLOSED'
+  // Returns, reductions and write-offs lower the debt without a payment: original = paid + reduced + outstanding.
+  const reduced = entry.reducedAmount ?? Math.max(0, entry.originalAmount - entry.totalPaid - entry.outstandingAmount)
 
   const toggle = async () => {
     const next = !open
@@ -104,6 +107,11 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
               Đã gửi yêu cầu gia hạn ngày {formatDate(extension!.requestedAt)}, đại lý đang xem xét
             </p>
           )}
+          {extensionClosed && (
+            <p className="text-[15px] text-text-secondary leading-relaxed">
+              Yêu cầu gia hạn ngày {formatDate(extension!.requestedAt)} đã tự đóng vì khoản nợ không còn tiền phải trả.
+            </p>
+          )}
           {extensionRejected && !isClosed && (
             <p className="text-[15px] text-text-secondary leading-relaxed">
               Đại lý chưa đồng ý gia hạn lần xin ngày {formatDate(extension!.requestedAt)}.
@@ -124,7 +132,11 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
         <div className="shrink-0 md:text-right">
           <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary">Còn nợ</p>
           <p className="mt-1 text-2xl font-light tracking-tight text-text-primary">{formatVnd(entry.outstandingAmount)}</p>
-          {entry.totalPaid > 0 && <p className="mt-1 text-[15px] text-primary-dark">Đã trả: {formatVnd(entry.totalPaid)}</p>}
+          <dl className="mt-1 space-y-0.5 text-[15px] text-text-secondary">
+            <div><dt className="inline">Nợ gốc: </dt><dd className="inline text-text-primary">{formatVnd(entry.originalAmount)}</dd></div>
+            {entry.totalPaid > 0 && <div className="text-primary-dark"><dt className="inline">Đã trả: </dt><dd className="inline">{formatVnd(entry.totalPaid)}</dd></div>}
+            {reduced > 0 && <div><dt className="inline" title="Trả hàng, giảm nợ hoặc xóa nợ">Đã giảm: </dt><dd className="inline text-text-primary">{formatVnd(reduced)}</dd></div>}
+          </dl>
         </div>
       </div>
 

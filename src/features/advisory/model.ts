@@ -81,7 +81,7 @@ export function emptyReasonText(reason: EmptyReason | string | null): string | n
   switch (reason) {
     case null: return null
     case 'NO_APPROVED_PRODUCT': return 'Cửa hàng chưa có sản phẩm gợi ý cho vấn đề này. Bác hỏi cửa hàng để được tư vấn.'
-    case 'NO_PRODUCT_FOR_STAGE': return 'Chưa có sản phẩm hợp với giai đoạn lúa bác chọn. Bác thử chọn giai đoạn khác hoặc bỏ chọn giai đoạn.'
+    case 'NO_PRODUCT_FOR_STAGE': return 'Chưa có sản phẩm hợp với giai đoạn bác chọn. Bác thử chọn giai đoạn khác hoặc bỏ chọn giai đoạn.'
     case 'NOTHING_IN_STORE': return 'Các sản phẩm phù hợp hiện chưa bán hoặc chưa có giá. Bác hỏi cửa hàng.'
     default: return 'Chưa có sản phẩm gợi ý. Bác hỏi cửa hàng để được tư vấn.'
   }

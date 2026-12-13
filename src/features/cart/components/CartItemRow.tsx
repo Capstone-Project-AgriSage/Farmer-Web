@@ -13,6 +13,7 @@ interface CartItemRowProps {
 
 export default function CartItemRow({ item, alternate, onQuantityChange, onRemove }: CartItemRowProps) {
   const isUnavailable = !item.isAvailable
+  const soldOut = item.stockStatus === 'OUT_OF_STOCK' || item.availableQuantity === 0
 
   return (
     <div
@@ -48,9 +49,10 @@ export default function CartItemRow({ item, alternate, onQuantityChange, onRemov
           <div className="text-xs text-brand-dark/45">
             Quy cách: <span className="text-brand-dark/60">{item.packagingName}</span>
           </div>
+          {item.availableQuantity != null && <p className={soldOut ? 'text-sm font-semibold text-red-700' : 'text-xs text-brand-dark/70'} data-testid="cart-available-quantity">{soldOut ? 'Hết hàng' : 'Còn ' + item.availableQuantity + ' ' + item.packagingName + ' có thể mua'}</p>}
           {isShortOfStock(item) && (
             <p className="text-xs font-medium text-amber-700" data-testid="cart-item-stock-note">
-              {item.stockNote || 'Cửa hàng không đủ hàng.'}
+              {soldOut ? 'Hết hàng. Vui lòng bỏ sản phẩm này hoặc chờ cửa hàng bổ sung.' : item.stockNote || 'Cửa hàng không đủ hàng.'}
             </p>
           )}
         </div>
@@ -75,7 +77,7 @@ export default function CartItemRow({ item, alternate, onQuantityChange, onRemov
           <PermissionAction codes={["MY_CART.UPDATE"]}><button
             onClick={() => onQuantityChange(item.quantity + 1)}
             aria-label={`Tăng số lượng ${item.productName}`}
-            disabled={isUnavailable}
+            disabled={isUnavailable || soldOut || (item.availableQuantity != null && item.quantity >= item.availableQuantity)}
             className="px-2.5 py-1 text-brand-dark/60 hover:bg-brand-cream text-xs transition-colors disabled:cursor-not-allowed"
           >
             +

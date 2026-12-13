@@ -12,7 +12,7 @@ import { scrollToElement } from '../../../motion/scrollToElement'
 
 /** Aerial rice paddies, Mixkit free license. Only played with full motion; other policies show the poster photo. */
 const HERO_VIDEO_URL = 'https://assets.mixkit.co/videos/13001/13001-720.mp4'
-const HERO_LINES = ['Một hệ thống thống nhất', 'để mua, chẩn đoán', 'và chăm sóc vụ lúa']
+const HERO_LINES = ['Một hệ thống thống nhất', 'để mua, chẩn đoán', 'và chăm sóc mùa vụ']
 const HEADER_HEIGHT = 80
 // Index of the first word of each headline line, so the word stagger runs across the whole headline.
 const WORD_OFFSETS = HERO_LINES.map((_, i) => HERO_LINES.slice(0, i).reduce((n, l) => n + l.split(' ').length, 0))
@@ -145,7 +145,7 @@ export default function HeroSection() {
             to="/ai-doctor"
             className="focus-ring inline-flex items-center gap-2 min-h-[44px] py-2 px-4 rounded-full border border-brand-dark/20 bg-white/90 hover:bg-white transition-colors"
           >
-            <span className="text-sm font-medium text-brand-dark">Chẩn đoán bệnh lúa AI · Miễn phí hôm nay</span>
+            <span className="text-sm font-medium text-brand-dark">Chẩn đoán bệnh cây AI · Miễn phí hôm nay</span>
             <ArrowRight className="w-3.5 h-3.5 text-brand-dark" aria-hidden="true" />
           </Link>
         </HeroItem>

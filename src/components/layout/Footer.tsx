@@ -84,17 +84,17 @@ export default function Footer() {
               </li>
               <li>
                 <Link className={linkClass} to="/products">
-                  Thuốc BVTV trừ bệnh lúa
+                  Thuốc BVTV trừ bệnh
                 </Link>
               </li>
               <li>
                 <Link className={linkClass} to="/products">
-                  Lúa giống xác nhận
+                  Hạt giống xác nhận
                 </Link>
               </li>
               <li>
                 <Link className={linkClass} to="/ai-doctor">
-                  Chẩn đoán bệnh lá lúa AI
+                  Chẩn đoán bệnh cây AI
                 </Link>
               </li>
               <PermissionAction codes={['MY_DEBT.READ']} allowGuest><li>

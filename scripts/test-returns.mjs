@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 const modulePath = process.env.RETURNS_PLAYWRIGHT_MODULE
 const { chromium } = await import(modulePath ? pathToFileURL(modulePath).href : 'playwright')
@@ -17,11 +18,17 @@ const pass = name => { checks++; console.log('PASS ' + name) }
 async function fixture(options = {}) {
   const context = await browser.newContext({ viewport: options.mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 } })
   await context.addInitScript(() => localStorage.setItem('agrisage.farmer_token', 'returns.farmer.test'))
-  const state = { records: [record(1), record(2, otherOrder)], posts: [], listRequests: [], errors: [], ...options }
+  const state = { records: [record(1), record(2, otherOrder)], posts: [], uploads: 0, listRequests: [], errors: [], ...options }
   await context.route('**/api/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
     if (!path.startsWith('/api/')) return route.continue()
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (path === '/api/files/return-evidence') {
+      assert.match(req.headers()['content-type'], /multipart\/form-data; boundary=/)
+      assert.ok(req.postDataBuffer().includes(Buffer.from('return.png')))
+      state.uploads++
+      return json({ url: 'http://127.0.0.1:5176/evidence.png' }, 201)
+    }
     if (path === '/api/me/permissions') return json({ role: 'FARMER', permissions: state.permissions || ['MY_ORDERS.READ', 'MY_RETURNS.READ', 'MY_RETURNS.CREATE', 'MY_RETURNS.CANCEL', 'MY_PROFILE.READ'] })
     if (path === '/api/me/profile') return json({ userId: id(90), fullName: saved.recipientName, phoneNumber: saved.recipientPhone })
     if (path === '/api/me/addresses') return state.addressFailure ? json({ detail: 'Lỗi tải địa chỉ' }, 500) : json(state.addresses || [saved])
@@ -35,7 +42,8 @@ async function fixture(options = {}) {
     }
     if (path === '/api/me/returns' && req.method() === 'POST') {
       const body = req.postDataJSON(); state.posts.push(body)
-      const result = { ...record(50), reasonSummary: body.reasonSummary, items: body.items.map((i,n) => ({ ...i, id: id(350+n) })), collection: { method: body.collectionMethod, address: body.collectionMethod === 'STAFF_PICKUP' ? body.pickupAddress || structuredClone(saved) : null, assignedTo: null, assignedAt: null } }
+      assert.equal(body.evidenceImageUrl, 'http://127.0.0.1:5176/evidence.png')
+      const result = { ...record(50), evidenceImageUrl: body.evidenceImageUrl, reasonSummary: body.reasonSummary, items: body.items.map((i,n) => ({ ...i, inventoryLotId: id(21+n), id: id(350+n) })), collection: { method: body.collectionMethod, address: body.collectionMethod === 'STAFF_PICKUP' ? body.pickupAddress || structuredClone(saved) : null, assignedTo: null, assignedAt: null } }
       state.records.unshift(result); return json(result, 201)
     }
     if (path.startsWith('/api/me/returns/')) {
@@ -60,6 +68,7 @@ async function createForm(f) {
   await f.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).click()
   const dialog = f.page.getByRole('dialog')
   await dialog.getByText('Trả đến hết ngày 31/12/2026', { exact: true }).waitFor()
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'return.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6XQAAAAASUVORK5CYII=', 'base64') })
   return dialog
 }
 // Store policy (2026-12-03): whole bags per product; the form spreads them over the lots.
@@ -76,9 +85,17 @@ try {
   const dialog = await createForm(f)
   await dialog.getByText('Cửa hàng nhận trả trong 7 ngày kể từ ngày nhận hàng', { exact: false }).waitFor()
   await line(dialog, 2, 'QUALITY_ISSUE')
+  await dialog.getByRole('button', { name: 'Bỏ ảnh', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
+  await dialog.getByText('Vui lòng chụp hoặc chọn ảnh tình trạng hàng trả.', { exact: true }).waitFor()
+  assert.equal(state.uploads, 0); assert.equal(state.posts.length, 0)
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'return.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6XQAAAAASUVORK5CYII=', 'base64') })
   await dialog.getByRole('button', { name: 'Gửi yêu cầu trả hàng', exact: true }).click()
   await page.getByRole('dialog').getByText('Lấy hàng tại địa chỉ', { exact: true }).waitFor()
   assert.equal(state.posts.length, 1)
+  assert.equal(state.uploads, 1)
+  if (process.env.RETURN_EVIDENCE_RECORD) await writeFile(process.env.RETURN_EVIDENCE_RECORD, JSON.stringify(state.records[0]))
+  pass('missing photo blocked; multipart upload completes before request; saved evidence URL returned')
   assert.deepEqual(state.posts[0].items.map(i => [i.returnedBaseQuantity, i.reasonCode, i.deliveryItemLotAllocationId]), [[30, 'QUALITY_ISSUE', id(31)], [20, 'QUALITY_ISSUE', id(32)]])
   assert.equal(state.posts[0].pickupAddressId, saved.id); assert.equal(state.posts[0].pickupAddress, undefined)
   pass('whole bags spread over the lots, the reason code, saved pickup address, the deadline shown')

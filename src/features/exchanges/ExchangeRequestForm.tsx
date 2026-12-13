@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { exchangesApi, type Exchange, type Exchangeable, type ExchangeMethod, type ExchangeRefundBank, type ExchangeRefundMethod, type ExchangeRequest } from '../../api/exchangesApi'
 import { api } from '../../api/client'
-import type { PickupAddress } from '../../api/returnsApi'
+import { returnsApi, type PickupAddress } from '../../api/returnsApi'
 import type { DeliveryAddressResponse } from '../../api/types'
 import PickupAddressPicker from '../returns/PickupAddressPicker'
 import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from '../returns/pickupAddress'
@@ -18,6 +18,10 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
  const [source, setSource] = useState<Exchangeable | null>(null)
  const [quantities, setQuantities] = useState<Record<string, number>>({})
  const [reason, setReason] = useState('')
+ const [photo, setPhoto] = useState<File | null>(null)
+ const [preview, setPreview] = useState('')
+ const evidence = useRef<{ file: File; url: string } | null>(null)
+ useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
  const [search, setSearch] = useState('')
  const [products, setProducts] = useState<Product[]>([])
  const [product, setProduct] = useState<Product | null>(null)
@@ -43,6 +47,8 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
    setProduct(null); setPackagings([]); setPackaging('')
   }
  }
+ const [replacementError, setReplacementError] = useState('')
+ const [adding, setAdding] = useState(false)
  const [error, setError] = useState('')
  const [revision, setRevision] = useState(0)
  const [busy, setBusy] = useState(false)
@@ -76,8 +82,27 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
   catch(e) { setError(e instanceof Error ? e.message : 'Không tải được quy cách') }
   finally { setSearchBusy(false) }
  }
+ const addReplacement = async () => {
+  if (!product || adding || busy || excludedProductsRef.current.has(product.id.toLowerCase())) return
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000000) {
+   setReplacementError('Số lượng phải là số nguyên từ 1 đến 100.000.000.'); return
+  }
+  const selected = packagings.find(item => item.id === packaging)
+  if (!selected) return
+  const existing = replacements.find(item => item.storeProductId === product.id && item.productPackagingId === packaging)
+  const candidate = existing ? replacements.map(item => item === existing ? { ...item, quantity: item.quantity + quantity } : item) : [...replacements, { storeProductId: product.id, productPackagingId: packaging, quantity, name: product.name + ' — ' + (selected.packagingName ?? selected.unitName) }]
+  if (candidate.some(item => item.quantity > 100000000)) { setReplacementError('Tổng số lượng của một quy cách không được vượt 100.000.000.'); return }
+
+  setAdding(true); setReplacementError('')
+  try {
+   await exchangesApi.checkReplacements(orderId, candidate.map(({ storeProductId, productPackagingId, quantity }) => ({ storeProductId, productPackagingId, quantity })))
+   if (candidate.some(item => excludedProductsRef.current.has(item.storeProductId.toLowerCase()))) return
+   setReplacements(candidate)
+  } catch { setReplacementError('Không thể thêm: kho không đủ hàng thay thế hoặc sản phẩm không còn bán. Vui lòng giảm số lượng hoặc chọn lại sản phẩm.') }
+  finally { setAdding(false) }
+ }
  const submit = async () => {
-  if (!source || busy || source.exchangeBlockedReason) return
+  if (!source || busy || adding || source.exchangeBlockedReason) return
   if (replacements.some(i => excludedProductsRef.current.has(i.storeProductId.toLowerCase()))) {
    setError('Hàng thay thế không được trùng với sản phẩm đang chọn đổi.'); return
   }
@@ -99,15 +124,17 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
     if (!/^\d{6,30}$/.test(bank.accountNumber.trim())) { setError('Số tài khoản gồm 6 đến 30 chữ số.'); return }
    }
   }
+  if (!photo) { setError('Vui lòng chụp hoặc chọn ảnh tình trạng hàng để cửa hàng xem trước khi duyệt đổi.'); return }
   setBusy(true); setError('')
   const home: Pick<ExchangeRequest, 'method' | 'pickupAddressId' | 'pickupAddress' | 'refundMethod' | 'refundBank'> = atHome ? {
    method: 'AT_HOME', ...(addressId ? { pickupAddressId: addressId } : { pickupAddress: address }), refundMethod,
    ...(refundMethod === 'BANK_TRANSFER' ? { refundBank: { bankName: bank.bankName.trim(), accountNumber: bank.accountNumber.trim(), accountHolder: bank.accountHolder.trim() } } : {}),
   } : {}
-  const data = { orderId, reason: reason.trim(), items, replacements: replacements.map(({ storeProductId, productPackagingId, quantity: q }) => ({ storeProductId, productPackagingId, quantity: q })), ...home }
-  const json = fingerprint(JSON.stringify(data))
-  const storageKey = `exchange-request:${orderId}`
+  const storageKey = 'exchange-request:' + orderId
   try {
+   if (evidence.current?.file !== photo) evidence.current = { file: photo, url: (await returnsApi.uploadEvidence(photo)).url }
+   const data = { evidenceImageUrl: evidence.current.url, orderId, reason: reason.trim(), items, replacements: replacements.map(({ storeProductId, productPackagingId, quantity: q }) => ({ storeProductId, productPackagingId, quantity: q })), ...home }
+   const json = fingerprint(JSON.stringify(data))
    let attempt: { json: string; key: string } | null = null
    try { attempt = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') } catch { /* a new attempt */ }
    if (attempt?.json !== json) attempt = { json, key: crypto.randomUUID() }
@@ -123,7 +150,7 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
    <h2 className="font-semibold text-lg">Hàng thu hồi từ {source.orderNumber}</h2>
    <p className="text-sm text-slate-600">Cửa hàng nhận đổi trong {RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng, nguyên quy cách bán (nguyên bao, chai…). Các yêu cầu trả/đổi đang xử lý đã được trừ khỏi số còn lại.</p>
    {source.items.map(i => { const pack = packOf(i.orderItemId), max = maxUnits(i), deadline = dayText(i.returnDeadline)
-    return <fieldset key={i.orderItemId} disabled={busy} className="border rounded-xl p-4 space-y-3">
+    return <fieldset key={i.orderItemId} disabled={busy || adding} className="border rounded-xl p-4 space-y-3">
     <legend className="font-semibold px-2">{i.productName}</legend>
     <p className="text-sm">Đã mua: {Math.round(i.fulfilledBaseQuantity / i.conversionToBase * 100) / 100} {pack} · Còn được đổi: {max} {pack}</p>
     {deadline && <p className="text-xs text-slate-600">{max > 0 ? `Đổi đến hết ngày ${deadline}` : `Hạn đổi đã hết ngày ${deadline}`}</p>}
@@ -132,17 +159,23 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
      : <label className="block space-y-1 text-sm"><span>Số {pack} muốn đổi (tối đa {max})</span><input aria-label={`Số lượng đổi ${i.productName}`} className={input} type="number" min="0" max={max} step="1" value={quantities[i.orderItemId] ?? 0} onChange={e => changeReturnedQuantity(i.orderItemId, Math.max(0, Math.floor(Number(e.target.value))))} /></label>}
    </fieldset> })}
    <h2 className="font-semibold text-lg">Sản phẩm thay thế</h2>
-   <div className="flex gap-2"><input className={input} aria-label="Tên sản phẩm thay thế" placeholder="Tìm tên sản phẩm" value={search} onChange={e => setSearch(e.target.value)} disabled={busy} /><button type="button" className="border rounded-lg px-4 shrink-0" disabled={searchBusy || busy} onClick={searchProducts}>Tìm kiếm</button></div>
-   <label className="block">Sản phẩm<select aria-label="Sản phẩm thay thế" className={input} value={product?.id ?? ''} disabled={searchBusy || busy} onChange={e => { if (e.target.value) void choose(e.target.value) }}><option value="">Chọn sản phẩm</option>{products.filter(p => !excludedProducts.has(p.id.toLowerCase())).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-   {product && <div className="flex flex-wrap gap-3 items-end"><label className="flex-1">Quy cách<select aria-label="Quy cách thay thế" className={input} value={packaging} onChange={e => setPackaging(e.target.value)} disabled={busy}>{packagings.map(p => <option key={p.id} value={p.id}>{p.packagingName ?? p.unitName} ({p.conversionToBase} đơn vị cơ sở)</option>)}</select></label><label>Số lượng<input className={input} type="number" min="1" step="1" value={quantity} disabled={busy} onChange={e => setQuantity(Math.max(1, Math.floor(Number(e.target.value))))} /></label><button type="button" className="border px-4 py-2 rounded-lg" disabled={busy || !packaging} onClick={() => {
-    if (excludedProductsRef.current.has(product.id.toLowerCase())) return
-    const existing = replacements.find(i => i.storeProductId === product.id && i.productPackagingId === packaging)
-    const p = packagings.find(p => p.id === packaging)
-    setReplacements(existing ? replacements.map(i => i === existing ? { ...i, quantity: i.quantity + quantity } : i) : [...replacements, { storeProductId: product.id, productPackagingId: packaging, quantity, name: `${product.name} — ${p?.packagingName ?? p?.unitName}` }])
-   }}>Thêm</button></div>}
-   {replacements.map((i, index) => <div key={`${i.storeProductId}:${i.productPackagingId}`} className="flex justify-between gap-3 border-b py-2"><span>{i.name} × {i.quantity}</span><button type="button" disabled={busy} onClick={() => setReplacements(replacements.filter((_, n) => n !== index))} className="text-rose-700">Bỏ dòng</button></div>)}
-   <label className="block">Lý do đổi hàng<textarea className={input} maxLength={1000} rows={3} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></label>
-   <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách đổi hàng</legend>
+   <div className="flex gap-2"><input className={input} aria-label="Tên sản phẩm thay thế" placeholder="Tìm tên sản phẩm" value={search} onChange={e => setSearch(e.target.value)} disabled={busy || adding} /><button type="button" className="border rounded-lg px-4 shrink-0" disabled={searchBusy || busy || adding} onClick={searchProducts}>Tìm kiếm</button></div>
+   <label className="block">Sản phẩm<select aria-label="Sản phẩm thay thế" className={input} value={product?.id ?? ''} disabled={searchBusy || busy || adding} onChange={e => { if (e.target.value) void choose(e.target.value) }}><option value="">Chọn sản phẩm</option>{products.filter(p => !excludedProducts.has(p.id.toLowerCase())).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+   {product && <div className="flex flex-wrap gap-3 items-end"><label className="flex-1">Quy cách<select aria-label="Quy cách thay thế" className={input} value={packaging} onChange={e => setPackaging(e.target.value)} disabled={busy || adding}>{packagings.map(p => <option key={p.id} value={p.id}>{p.packagingName ?? p.unitName} ({p.conversionToBase} đơn vị cơ sở)</option>)}</select></label><label>Số lượng<input className={input} type="number" min="1" step="1" value={quantity} disabled={busy || adding} onChange={e => setQuantity(Number(e.target.value))} /></label><button type="button" className="border px-4 py-2 rounded-lg" disabled={busy || adding || !packaging} onClick={() => void addReplacement()}>{adding ? 'Đang kiểm tra...' : 'Thêm'}</button></div>}
+   {replacementError && <p role="alert" className="text-sm text-rose-700">{replacementError}</p>}
+   {replacements.map((i, index) => <div key={`${i.storeProductId}:${i.productPackagingId}`} className="flex justify-between gap-3 border-b py-2"><span>{i.name} × {i.quantity}</span><button type="button" disabled={busy || adding} onClick={() => setReplacements(replacements.filter((_, n) => n !== index))} className="text-rose-700">Bỏ dòng</button></div>)}
+   <label className="block">Lý do đổi hàng<textarea className={input} maxLength={1000} rows={3} value={reason} disabled={busy || adding} onChange={e => setReason(e.target.value)} /></label>
+   <label className="block space-y-2 text-sm font-medium"><span>Ảnh tình trạng hàng đổi (bắt buộc)</span>
+    <p className="text-sm font-normal text-slate-600">Chụp rõ sản phẩm, bao bì và tình trạng hàng để cửa hàng xem trước khi duyệt. JPEG, PNG hoặc WebP, tối đa 5 MB.</p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || adding} className={input} onChange={event => {
+     const file = event.target.files?.[0]; event.target.value = ''
+     if (!file) return
+     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Ảnh phải là JPEG, PNG hoặc WebP, tối đa 5 MB.'); return }
+     setPhoto(file); setPreview(URL.createObjectURL(file)); evidence.current = null; setError('')
+    }} />
+   </label>
+   {preview && <div className="flex items-start gap-3"><img src={preview} alt="Ảnh tình trạng hàng đổi đã chọn" className="h-40 w-40 rounded-xl border object-cover" /><button type="button" disabled={busy || adding} className="text-sm underline" onClick={() => { setPhoto(null); setPreview(''); evidence.current = null }}>Bỏ ảnh</button></div>}
+   <fieldset disabled={busy || adding} className="space-y-3 rounded-xl border p-4"><legend className="px-2 font-semibold">Cách đổi hàng</legend>
     <label className="block space-y-1 text-sm"><span>Hình thức đổi hàng</span><select className={input} value={method} onChange={e => { setMethod(e.target.value as ExchangeMethod); setError('') }}><option value="IN_STORE">Tự mang hàng đến cửa hàng đổi</option><option value="AT_HOME">Đổi tại nhà: nhân viên đến lấy và giao hàng mới</option></select></label>
     {atHome && <>
      <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
@@ -158,7 +191,7 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
     </>}
    </fieldset>
    <p className="text-sm text-slate-600">Giá hàng thay thế được cửa hàng xác định khi gửi yêu cầu. Tiền chênh lệch được chốt sau khi kiểm tra hàng và đối trừ công nợ.</p>
-   <button type="button" className="bg-emerald-800 text-white rounded-lg px-5 py-3 disabled:opacity-50" disabled={busy || !reason.trim() || !replacements.length || (atHome && addressesLoading)} onClick={submit}>{busy ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng'}</button>
+   <button type="button" className="bg-emerald-800 text-white rounded-lg px-5 py-3 disabled:opacity-50" disabled={busy || adding || !reason.trim() || !replacements.length || (atHome && addressesLoading)} onClick={submit}>{busy ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng'}</button>
   </>}
  </div>
 }

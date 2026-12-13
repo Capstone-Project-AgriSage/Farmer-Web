@@ -48,11 +48,12 @@ export interface CartItem {
   stockStatus?: 'ENOUGH' | 'NOT_ENOUGH' | 'OUT_OF_STOCK' | null;
   // The server's Vietnamese note for a short line, e.g. "Cửa hàng chỉ còn đủ 2 Hộp 6 chai."
   stockNote?: string | null;
+  availableQuantity?: number | null;
 }
 
 // An available line the store cannot cover: checkout refuses it until it is lowered or removed.
-export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus'>): boolean =>
-  item.isAvailable && item.stockStatus != null && item.stockStatus !== 'ENOUGH'
+export const isShortOfStock = (item: Pick<CartItem, 'isAvailable' | 'stockStatus' | 'availableQuantity' | 'quantity'>): boolean =>
+  item.isAvailable && ((item.availableQuantity != null && item.quantity > item.availableQuantity) || (item.stockStatus != null && item.stockStatus !== 'ENOUGH'))
 
 export interface Cart {
   id: string | null;
@@ -70,7 +71,8 @@ export interface CheckoutRequest {
   note?: string | null;
 }
 
-/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note. */
+/** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note.
+ * CLOSED: nothing was owed any more (paid, returned, reduced or written off), so the request closed by itself. */
 export interface DebtExtensionRequest {
   id: string;
   debtEntryId: string;
@@ -79,7 +81,7 @@ export interface DebtExtensionRequest {
   dueDate: string;
   reasonCode: string;
   note: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CLOSED';
   requestedAt: string;
   decidedAt: string | null;
   decisionNote: string | null;
@@ -316,6 +318,8 @@ export interface DebtEntryListItem {
   orderNumber: string | null;
   originalAmount: number;
   totalPaid: number;
+  /** Returns, reductions and write-offs: originalAmount = totalPaid + reducedAmount + outstandingAmount (absent on an older API). */
+  reducedAmount?: number;
   outstandingAmount: number;
   dueDate: string;
   isOverdue: boolean;
@@ -393,6 +397,7 @@ export interface CatalogProductListItem {
 }
 
 export interface CatalogPackaging {
+  availableQuantity?: number;
   id: string;
   unitName: string | null;
   symbol: string | null;

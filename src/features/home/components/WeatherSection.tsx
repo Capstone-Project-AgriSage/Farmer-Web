@@ -241,7 +241,7 @@ export default function WeatherSection() {
               to="/ai-doctor"
               className="focus-ring-light inline-flex items-center gap-2 min-h-[48px] px-6 rounded-full bg-white text-brand-dark hover:bg-brand-light text-base transition-colors shrink-0"
             >
-              Chẩn đoán bệnh lúa
+              Chẩn đoán bệnh cây
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>

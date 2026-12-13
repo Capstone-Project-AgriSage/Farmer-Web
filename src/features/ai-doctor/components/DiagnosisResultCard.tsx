@@ -53,7 +53,7 @@ function ResultBody({ result, previewUrl, onNewPhoto, cropType }: { result: Diag
     <>
       <section className="px-5 sm:px-8 py-7 flex flex-col sm:flex-row gap-5 sm:gap-6">
         {previewUrl && (
-          <img src={previewUrl} alt="Ảnh lá lúa đã gửi" className="w-full sm:w-28 h-40 sm:h-28 object-cover rounded-[var(--radius-surface)] border border-brand-dark/15 shrink-0" />
+          <img src={previewUrl} alt="Ảnh đã gửi" className="w-full sm:w-28 h-40 sm:h-28 object-cover rounded-[var(--radius-surface)] border border-brand-dark/15 shrink-0" />
         )}
         <div className="min-w-0">
           <p className={`flex items-center gap-1.5 text-[15px] font-medium ${tone}`} data-testid="diagnosis-certainty">

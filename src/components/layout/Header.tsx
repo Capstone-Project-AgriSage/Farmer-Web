@@ -14,7 +14,7 @@ interface HeaderProps {
 const navLinks = [
   { to: '/', label: 'Trang chủ' },
   { to: '/about', label: 'Giới thiệu' },
-  { to: '/products', label: 'Vật tư lúa' },
+  { to: '/products', label: 'Vật tư' },
   { to: '/ai-doctor', label: 'Chẩn đoán AI' },
   { to: '/advisory', label: 'Tư vấn vật tư' },
   { to: '/orders', label: 'Đơn hàng' },

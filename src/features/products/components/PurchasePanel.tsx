@@ -32,7 +32,8 @@ export default function PurchasePanel({
 }: PurchasePanelProps) {
   const tone = stockStatusTone(product.stockStatus)
   const selected = packagings.find((p) => p.id === selectedPackagingId)
-  const canBuy = Boolean(selected) && !isAdding
+  const stock = selected?.availableQuantity
+  const canBuy = Boolean(selected) && !isAdding && Number.isSafeInteger(quantity) && quantity > 0 && (stock == null || quantity <= stock)
 
   return (
     <div className="lg:col-span-7 flex flex-col justify-between">
@@ -62,7 +63,7 @@ export default function PurchasePanel({
           )}
         </div>
         <div className={`${tone.text} flex items-center gap-1 text-xs`}>
-          <span className="material-symbols-outlined text-[16px]">inventory</span> {product.stockLabel}
+          <span className="material-symbols-outlined text-[16px]">inventory</span> {stock == null ? product.stockLabel : stock === 0 ? 'Hết hàng theo quy cách này' : 'Còn ' + stock + ' ' + packagingLabel(selected!) + ' có thể mua'}
         </div>
 
         <div className="bg-brand-light border border-brand-dark/10 p-4 sm:p-5 space-y-4">
@@ -111,6 +112,7 @@ export default function PurchasePanel({
         </div>
 
         <div className="space-y-3 pt-2">
+          {stock != null && quantity > stock && <p role="alert" className="text-sm text-red-700">{stock === 0 ? 'Hết hàng theo quy cách đã chọn.' : 'Chỉ còn mua được ' + stock + ' ' + packagingLabel(selected!) + '. Vui lòng giảm số lượng.'}</p>}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="flex items-center border border-brand-dark/15 bg-white overflow-hidden w-full sm:w-32 justify-between">
               <button
@@ -124,11 +126,13 @@ export default function PurchasePanel({
                 className="w-10 text-center text-xs text-brand-dark border-none focus:outline-none p-0 bg-transparent"
                 aria-label={`Số lượng ${product.name}`}
                 min={1}
+                max={stock ?? undefined}
                 type="number"
                 value={quantity}
                 onChange={(e) => onQuantityChange(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
               />
               <button
+                disabled={isAdding || (stock != null && quantity >= stock)}
                 onClick={() => onQuantityChange(quantity + 1)}
                 aria-label={`Tăng số lượng ${product.name}`}
                 className="px-3.5 py-2 text-brand-dark/60 hover:bg-brand-cream text-sm transition-colors"

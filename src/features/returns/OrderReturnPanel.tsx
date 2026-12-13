@@ -1,3 +1,4 @@
+import { formatCurrency as money } from '../../data/format'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type CreateReturn } from '../../api/returnsApi'
@@ -13,7 +14,6 @@ import PickupAddressPicker from './PickupAddressPicker'
 import { pickupAddressFrom, pickupAddressProblem, usePickupAddresses } from './pickupAddress'
 import { RETURN_WINDOW_DAYS, allocateUnits, dayText, maxUnits, onlyFraction, policyError } from './returnUnits'
 
-const money = (value: number) => value.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
 const field = 'w-full rounded-xl border border-brand-dark/20 px-3 py-2'
 const addressText = (a: DeliveryAddressResponse) => [a.addressLine, a.ward, a.district, a.province].filter(Boolean).join(', ')
 const message = (e: unknown, fallback: string) => e instanceof Error ? e.message : fallback

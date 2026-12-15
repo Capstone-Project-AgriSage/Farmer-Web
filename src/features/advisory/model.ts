@@ -21,13 +21,15 @@ export const GROWTH_STAGES: { value: GrowthStage; label: string }[] = [
   { value: 'RIPENING', label: 'Chín' },
 ]
 
-/** The area units a rice farmer quotes. The server only takes square metres: 1 công = 1.000 m², 1 sào = 360 m². */
+/** Square metres and hectares only (công and sào differ between regions, so they were dropped). The server only
+ * takes square metres: 1 ha = 10.000 m². */
 export const AREA_UNITS = [
-  { value: 'cong', label: 'công', sqm: 1000 },
-  { value: 'sao', label: 'sào', sqm: 360 },
-  { value: 'ha', label: 'ha', sqm: 10000 },
   { value: 'm2', label: 'm²', sqm: 1 },
+  { value: 'ha', label: 'ha', sqm: 10000 },
 ] as const
+
+/** Units an older version may still have remembered on this browser, in m²; read back as square metres. */
+const LEGACY_UNIT_SQM: Record<string, number> = { cong: 1000, sao: 360 }
 
 export type AreaUnit = (typeof AREA_UNITS)[number]['value']
 
@@ -59,7 +61,15 @@ export function readRememberedArea(): RememberedArea | null {
   try {
     const raw = localStorage.getItem(AREA_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<RememberedArea>
+    const parsed = JSON.parse(raw) as { text?: unknown; unit?: unknown }
+    const legacy = typeof parsed.unit === 'string' ? LEGACY_UNIT_SQM[parsed.unit] : undefined
+    if (legacy && typeof parsed.text === 'string') {
+      // 3 công must not come back as 3 m²: convert the old value to square metres.
+      const old = parseArea(parsed.text, 'm2')
+      if (!old.ok || old.sqm === undefined) return null
+      const text = String(Math.round(old.sqm * legacy * 1000) / 1000).replace('.', ',')
+      return parseArea(text, 'm2').ok ? { text, unit: 'm2' } : null
+    }
     const unit = AREA_UNITS.find((u) => u.value === parsed.unit)?.value
     if (!unit || typeof parsed.text !== 'string' || !parseArea(parsed.text, unit).ok) return null
     return { text: parsed.text, unit }

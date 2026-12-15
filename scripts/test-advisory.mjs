@@ -245,11 +245,14 @@ try {
     await context.close()
   })
 
-  await check('3 công is sent as 3000 m², the quantity and price appear, and the area is remembered for the next visit', async () => {
+  await check('3000 m² (the default unit) is sent as 3000 m², the quantity and price appear, and the area is remembered for the next visit', async () => {
     const { context, page, state } = await fixture()
     await page.goto(base + PROBLEM)
     await page.getByTestId('advisory-product-sp1').waitFor()
-    await page.getByTestId('advisory-area').fill('3')
+    assert.equal(await page.getByTestId('advisory-unit-cong').count(), 0, 'công is no longer offered')
+    assert.equal(await page.getByTestId('advisory-unit-sao').count(), 0, 'sào is no longer offered')
+    assert.equal(await page.getByTestId('advisory-unit-m2').getAttribute('aria-pressed'), 'true')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-plan-sp1').waitFor()
     assert.equal(recommendCalls(state).at(-1).body.areaSqm, 3000)
@@ -261,7 +264,7 @@ try {
     const before = recommendCalls(state).length
     await page.reload()
     await page.getByTestId('advisory-plan-sp1').waitFor()
-    assert.equal(await page.getByTestId('advisory-area').inputValue(), '3')
+    assert.equal(await page.getByTestId('advisory-area').inputValue(), '3000')
     const after = recommendCalls(state).slice(before)
     assert.ok(after.length >= 1)
     // The dev server runs effects twice (StrictMode), so count by content: no request after the reload lacks the remembered area.
@@ -269,15 +272,21 @@ try {
     await context.close()
   })
 
-  await check('sào and ha convert to square metres; a comma is a decimal point', async () => {
+  await check('an area an older version remembered in công is read back as square metres, not as 2,5 m²', async () => {
+    const { context, page, state } = await fixture()
+    await context.addInitScript(() => localStorage.setItem('agrisage.advisory_area', JSON.stringify({ text: '2,5', unit: 'cong' })))
+    await page.goto(base + PROBLEM)
+    await page.getByTestId('advisory-plan-sp1').waitFor()
+    assert.equal(await page.getByTestId('advisory-area').inputValue(), '2500')
+    assert.equal(await page.getByTestId('advisory-unit-m2').getAttribute('aria-pressed'), 'true')
+    assert.ok(recommendCalls(state).every((r) => r.body.areaSqm === 2500))
+    await context.close()
+  })
+
+  await check('ha converts to square metres; a comma is a decimal point', async () => {
     const { context, page, state } = await fixture()
     await page.goto(base + PROBLEM)
     await page.getByTestId('advisory-product-sp1').waitFor()
-    await page.getByTestId('advisory-unit-sao').click()
-    await page.getByTestId('advisory-area').fill('2')
-    await page.getByTestId('advisory-apply').click()
-    await page.getByTestId('advisory-plan-sp1').waitFor()
-    assert.equal(recommendCalls(state).at(-1).body.areaSqm, 720)
     await page.getByTestId('advisory-unit-ha').click()
     await page.getByTestId('advisory-area').fill('0,5')
     await page.getByTestId('advisory-apply').click()
@@ -291,7 +300,7 @@ try {
     await page.goto(base + PROBLEM)
     await page.getByTestId('advisory-product-sp1').waitFor()
     const before = recommendCalls(state).length
-    for (const bad of ['-1', '-0.5', '0', '1.2.3', '1e3', '1x2', '5000']) {
+    for (const bad of ['-1', '-0.5', '0', '1.2.3', '1e3', '1x2', '2000000']) {
       await page.getByTestId('advisory-area').fill(bad)
       await page.getByTestId('advisory-apply').click()
       await page.getByText('Bác nhập diện tích là số lớn hơn 0').waitFor()
@@ -337,7 +346,7 @@ try {
     await page.goto(base + '/advisory/problem/d-DURIAN_PHYTOPHTHORA')
     await page.getByTestId('advisory-product-sp1').waitFor()
     assert.equal(await page.getByTestId('advisory-stage-any').count(), 0)
-    await page.getByTestId('advisory-area').fill('2')
+    await page.getByTestId('advisory-area').fill('2000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-plan-sp1').waitFor()
     assert.equal(recommendCalls(state).at(-1).body.areaSqm, 2000)
@@ -365,7 +374,7 @@ try {
   await check('add to cart sends each plan line the server worked out and says so', async () => {
     const { context, page, state } = await fixture()
     await page.goto(base + PROBLEM)
-    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-add-sp1').click()
     await page.getByText('Đã thêm "Tilt Super 300EC" vào giỏ hàng').waitFor()
@@ -379,7 +388,7 @@ try {
     const { context, page, state } = await fixture()
     state.cartError = true
     await page.goto(base + PROBLEM)
-    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-add-sp1').click()
     await page.getByText('Không thêm được.').first().waitFor()
@@ -397,7 +406,7 @@ try {
     state.cart = [{ id: 'l1', storeProductId: 'sp1', productPackagingId: 'pk1', quantity: 1 }, { id: 'l2', storeProductId: 'sp9', productPackagingId: 'pk9', quantity: 4 }]
     state.refusePackaging = 'pk2'
     await page.goto(base + PROBLEM)
-    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-add-sp1').click()
     await page.getByText('Chưa thêm "Tilt Super 300EC" vào giỏ hàng: Không thêm được.').waitFor()
@@ -431,7 +440,7 @@ try {
       ],
     })
     await page.goto(base + PROBLEM)
-    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-plan-sp2').waitFor()
     assert.equal(await page.getByTestId('advisory-add-sp1').count(), 0)
@@ -519,7 +528,7 @@ try {
     if (process.env.ADVISORY_SCREENSHOT_DIR) await page.screenshot({ path: process.env.ADVISORY_SCREENSHOT_DIR + '/390-advisory.png', fullPage: true })
     await page.goto(base + PROBLEM)
     await page.getByTestId('advisory-product-sp1').waitFor()
-    await page.getByTestId('advisory-area').fill('3')
+    await page.getByTestId('advisory-area').fill('3000')
     await page.getByTestId('advisory-apply').click()
     await page.getByTestId('advisory-plan-sp1').waitFor()
     assert.equal(await noHorizontalScroll(page), true, '/advisory/problem/:id')

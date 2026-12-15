@@ -74,7 +74,7 @@ export function validateAddressForm(values: AddressFormValues): AddressFormError
 
 interface AddressFormProps {
   values: AddressFormValues
-  onChange: (field: keyof AddressFormValues, value: string) => void
+  onChange: <K extends keyof AddressFormValues>(field: K, value: AddressFormValues[K]) => void
   errors: AddressFormErrors
 }
 
@@ -83,11 +83,11 @@ const errorInputClass =
 const normalInputClass = 'border-brand-dark/15 focus:border-brand-dark/40'
 
 const inputBase =
-  'w-full h-9 px-3 text-xs bg-brand-cream border rounded-lg focus:outline-none text-brand-dark'
+  'w-full h-11 px-3 text-base sm:text-sm bg-brand-cream border rounded-lg focus:outline-none text-brand-dark'
 const selectBase =
-  'w-full h-9 px-3 text-xs bg-brand-cream border rounded-lg focus:outline-none [&_option]:text-brand-dark'
+  'w-full h-11 px-3 text-base sm:text-sm bg-brand-cream border rounded-lg focus:outline-none [&_option]:text-brand-dark'
 const textareaBase =
-  'w-full px-3 py-2 text-xs leading-relaxed bg-brand-cream border rounded-lg resize-y focus:outline-none text-brand-dark'
+  'w-full px-3 py-2 text-base sm:text-sm leading-relaxed bg-brand-cream border rounded-lg resize-y focus:outline-none text-brand-dark'
 const labelClass = 'block text-xs font-medium text-brand-dark/70 mb-1.5'
 
 export default function AddressForm({
@@ -118,13 +118,13 @@ export default function AddressForm({
   // Sổ địa chỉ trống thì chuyển sang nhập mới, để radio luôn khớp với form đang hiện.
   useEffect(() => {
     if (addressBookEmpty && values.useAddressBook) {
-      onChange('useAddressBook', false as any)
+      onChange('useAddressBook', false)
     }
   }, [addressBookEmpty, values.useAddressBook])
 
   const useAddressBook = canReadAddresses && values.useAddressBook
   const selectedAddressId = values.selectedAddressId
-  const setUseAddressBook = (val: boolean) => onChange('useAddressBook', val as any)
+  const setUseAddressBook = (val: boolean) => onChange('useAddressBook', val)
 
   const cardRef = useRef<HTMLDivElement>(null)
   const scrollAfterModeChange = useRef(false)
@@ -151,7 +151,7 @@ export default function AddressForm({
     scrollAfterModeChange.current = true
     setUseAddressBook(true)
   }
-  const setSelectedAddressId = (val: string) => onChange('selectedAddressId', val as any)
+  const setSelectedAddressId = (val: string) => onChange('selectedAddressId', val)
 
   useEffect(() => {
     if (!selectedAddressId && addresses.length) {
@@ -162,41 +162,15 @@ export default function AddressForm({
     }
   }, [addresses, selectedAddressId])
 
-  const handleSelectAddress = (addr: AddressResponse) => {
-    setSelectedAddressId(addr.id)
-    onChange('recipientName', addr.recipientName)
-    onChange('phone', addr.recipientPhone)
-    onChange('addressDetail', `${addr.addressLine}, ${addr.ward}, ${addr.district}, ${addr.province}`)
-  }
-
-  useEffect(() => {
-    if (useAddressBook && selectedAddressId && addresses.length > 0) {
-      const addr = addresses.find((a) => a.id === selectedAddressId)
-      if (addr) {
-        onChange('recipientName', addr.recipientName)
-        onChange('phone', addr.recipientPhone)
-        onChange('addressDetail', `${addr.addressLine}, ${addr.ward}, ${addr.district}, ${addr.province}`)
-      }
-    }
-  }, [useAddressBook, selectedAddressId, addresses])
-
-  // Nhập địa chỉ mới: giữ người nhận và SĐT từ địa chỉ đang chọn trong sổ, phần địa chỉ để trống cho bác tự nhập.
+  // Saved addresses are submitted by ID. Keep the manual draft independent.
   const handleSwitchToNewAddress = () => {
     scrollAfterModeChange.current = true
     setUseAddressBook(false)
-    if (addresses.length === 0) return
-
-    const addr =
-      addresses.find((a) => a.id === selectedAddressId) ||
-      addresses.find((a) => a.isDefault) ||
-      addresses[0]
-    onChange('recipientName', addr.recipientName)
-    onChange('phone', addr.recipientPhone)
-    onChange('province', '')
-    onChange('district', '')
-    onChange('ward', '')
-    onChange('addressDetail', '')
-    onChange('note', '')
+    const addr = addresses.find(a => a.id === selectedAddressId)
+    if (addr && !values.recipientName && !values.phone) {
+      onChange('recipientName', addr.recipientName)
+      onChange('phone', addr.recipientPhone)
+    }
   }
 
   const selectClass = (field: 'province' | 'district' | 'ward') =>
@@ -209,13 +183,14 @@ export default function AddressForm({
   const noteField = (
     <div className="col-span-6">
       <label htmlFor="checkout-note" className={labelClass}>
-        Ghi chú dặn dò lái xe tải giao hàng{' '}
+        Ghi chú giao hàng{' '}
         <span className="font-normal text-brand-dark/45">(không bắt buộc)</span>
       </label>
       <textarea
         id="checkout-note"
         className={`${textareaBase} ${normalInputClass}`}
-        rows={3}
+        rows={2}
+        maxLength={1000}
         value={values.note}
         onChange={(e) => onChange('note', e.target.value)}
         placeholder="VD: Gọi trước khi giao, đường nhỏ xe không vào được..."
@@ -271,15 +246,18 @@ export default function AddressForm({
         </div>
       </div>
 
-      {showAddressBook ? (
+      {useAddressBook && !addressesLoaded ? (
+        <p role="status">Đang tải sổ địa chỉ…</p>
+      ) : showAddressBook ? (
         <div className="grid grid-cols-6 gap-4">
           <div className="col-span-6 grid gap-2.5">
             {addresses.map((addr) => (
               <button
                 type="button"
                 key={addr.id}
-                onClick={() => handleSelectAddress(addr)}
-                className={`text-left p-3 rounded-lg border transition-colors ${
+                aria-pressed={selectedAddressId === addr.id}
+                onClick={() => setSelectedAddressId(addr.id)}
+                className={`min-w-0 [overflow-wrap:anywhere] text-left p-3 rounded-lg border transition-colors ${
                   selectedAddressId === addr.id
                     ? 'border-brand-dark bg-brand-light'
                     : 'border-brand-dark/10 bg-white hover:bg-brand-cream'
@@ -313,6 +291,7 @@ export default function AddressForm({
             </label>
             <input
               id="checkout-recipient"
+              aria-invalid={!!errors.recipientName}
               className={`${inputBase} ${errors.recipientName ? errorInputClass : normalInputClass}`}
               type="text"
               value={values.recipientName}
@@ -326,6 +305,7 @@ export default function AddressForm({
             </label>
             <input
               id="checkout-phone"
+              aria-invalid={!!errors.phone}
               className={`${inputBase} ${errors.phone ? errorInputClass : normalInputClass}`}
               type="tel"
               value={values.phone}
@@ -341,6 +321,7 @@ export default function AddressForm({
             </label>
             <select
               id="checkout-province"
+              aria-invalid={!!errors.province}
               className={selectClass('province')}
               value={values.province}
               onChange={(e) => onChange('province', e.target.value)}
@@ -353,13 +334,14 @@ export default function AddressForm({
             </select>
             <FieldError message={errors.province} />
           </div>
-          <div className="col-span-6 sm:col-span-3 grid grid-cols-2 gap-4">
+          <div className="col-span-6 sm:col-span-3 grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
             <div className="min-w-0">
               <label htmlFor="checkout-district" className={labelClass}>
                 Huyện / Thị xã <span className="text-status-error">*</span>
               </label>
               <select
                 id="checkout-district"
+                aria-invalid={!!errors.district}
                 className={selectClass('district')}
                 value={values.district}
                 onChange={(e) => onChange('district', e.target.value)}
@@ -378,6 +360,7 @@ export default function AddressForm({
               </label>
               <select
                 id="checkout-ward"
+                aria-invalid={!!errors.ward}
                 className={selectClass('ward')}
                 value={values.ward}
                 onChange={(e) => onChange('ward', e.target.value)}
@@ -398,6 +381,7 @@ export default function AddressForm({
             </label>
             <input
               id="checkout-address-detail"
+              aria-invalid={!!errors.addressDetail}
               className={`${inputBase} ${errors.addressDetail ? errorInputClass : normalInputClass}`}
               type="text"
               value={values.addressDetail}

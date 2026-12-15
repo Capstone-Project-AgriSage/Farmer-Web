@@ -11,6 +11,7 @@ interface CartContextValue {
   itemCount: number
   subtotal: number
   toastMessage: string | null
+  loadFailed: boolean
   isLoading: boolean
   /** Resolves to true when the server accepted the line. */
   addToCart: (request: AddToCartRequest, productName: string) => Promise<boolean>
@@ -35,8 +36,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const requestVersion = useRef(0)
   const [cart, setCart] = useState<Cart | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+  }, [])
 
   const showToast = (message: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
@@ -57,11 +62,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const data = await cartApi.getCart()
       if (version === requestVersion.current && token === localStorage.getItem('agrisage.farmer_token')) { setCart(data); return data }
       return null
-    } catch (err: any) {
-      if (err?.status !== 401) {
-        console.error('Failed to load cart', err)
-      }
-      if (version === requestVersion.current) setCart(EMPTY_CART)
+    } catch {
+      // A failed read must not look like a successful empty cart.
+      if (version === requestVersion.current && token === localStorage.getItem('agrisage.farmer_token')) setCart(null)
       return null
     } finally {
       if (version === requestVersion.current) setIsLoading(false)
@@ -237,6 +240,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         itemCount,
         subtotal,
         toastMessage,
+        loadFailed: isAuthenticated && canRead && !isLoading && cart === null,
         isLoading,
         addToCart,
         addPlanToCart,

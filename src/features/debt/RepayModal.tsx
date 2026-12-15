@@ -5,6 +5,7 @@ import { ApiError, describeApiError } from '../../api/client'
 import type { AllocationPreview, DebtEntryListItem } from '../../api/types'
 import { startDebtRepayment } from '../checkout/payos'
 import Modal from '../../components/ui/Modal'
+import MoneyInput from '../../components/ui/MoneyInput'
 import { formatDate } from './debtLabels'
 import { usePermissions } from '../../context/PermissionContext'
 
@@ -17,13 +18,14 @@ interface RepayModalProps {
 type Mode = 'OLDEST' | 'CHOOSE'
 
 const isOpen = (e: DebtEntryListItem) => e.outstandingAmount > 0 && e.status !== 'PAID' && e.status !== 'CANCELLED'
-const cap = (e: DebtEntryListItem) => Math.floor(e.outstandingAmount)
+const cap = (e: DebtEntryListItem) => e.outstandingAmount
 
 export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const { hasPermission } = usePermissions()
-  const maxPayable = Math.floor(balance)
+  const maxPayable = balance
+  const invalidBalance = !Number.isSafeInteger(balance) || balance < 0
   const [mode, setMode] = useState<Mode>('OLDEST')
-  const [amount, setAmount] = useState(String(maxPayable))
+  const [amount, setAmount] = useState(invalidBalance ? '' : String(maxPayable))
   const [preview, setPreview] = useState<AllocationPreview | null>(null)
   const [entries, setEntries] = useState<DebtEntryListItem[] | null>(null)
   const [entriesError, setEntriesError] = useState(false)
@@ -60,7 +62,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
       (entries ?? []).map((e) => {
         const text = picked[e.id] ?? ''
         const n = Number(text)
-        const problem = text === '' ? null : !Number.isInteger(n) || n <= 0 ? 'whole' : n > cap(e) ? 'over' : null
+        const problem = !Number.isSafeInteger(cap(e)) ? 'whole' : text === '' ? null : !Number.isSafeInteger(n) || n <= 0 ? 'whole' : n > cap(e) ? 'over' : null
         return { entry: e, text, n: text === '' || problem ? 0 : n, problem }
       }),
     [entries, picked],
@@ -68,7 +70,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const chosenTotal = rows.reduce((sum, r) => sum + r.n, 0)
   const chooseValid = rows.length > 0 && chosenTotal > 0 && rows.every((r) => !r.problem)
 
-  const valid = mode === 'OLDEST' ? oldestValid : chooseValid
+  const valid = !invalidBalance && (mode === 'OLDEST' ? oldestValid : chooseValid)
 
   // Which entries this amount would settle, oldest due date first; asked after a short pause in typing.
   useEffect(() => {
@@ -148,6 +150,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
       }
     >
       <div className="space-y-5 text-[15px]">
+        {invalidBalance && <p role="alert" className="text-red-700">Dư nợ cần được cửa hàng đối soát về số tiền nguyên đồng trước khi thanh toán.</p>}
         <div className="p-4 bg-brand-light border border-brand-dark/15 rounded-[var(--radius-surface)] flex justify-between items-center">
           <span className="text-text-secondary">Tổng số tiền còn phải trả</span>
           <span className="text-xl font-medium text-text-primary">{formatVnd(balance)}</span>
@@ -162,14 +165,10 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           <>
             <div>
               <label htmlFor="repay-amount" className="block text-text-primary mb-2">Số tiền muốn trả (₫)</label>
-              <input
+              <MoneyInput
                 id="repay-amount"
-                type="number"
-                min={1}
-                max={maxPayable}
-                step={1}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={setAmount}
                 aria-invalid={amount !== "" && !oldestValid}
                 aria-describedby={amount !== "" && !oldestValid ? "repay-error" : undefined}
                 className="focus-ring w-full min-h-[52px] rounded-[var(--radius-input)] border border-brand-dark/25 bg-white px-4 text-lg text-text-primary hover:border-brand-dark/60 focus:border-brand-dark transition-colors"
@@ -230,16 +229,12 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
                         >
                           Trả hết
                         </button>
-                        <input
+                        <MoneyInput
                           id={id}
-                          type="number"
                           inputMode="numeric"
-                          min={0}
-                          max={cap(entry)}
-                          step={1}
                           value={text}
                           disabled={submitting}
-                          onChange={(e) => setPicked((p) => ({ ...p, [entry.id]: e.target.value }))}
+                          onChange={(digits) => setPicked((p) => ({ ...p, [entry.id]: digits }))}
                           aria-invalid={problem ? true : undefined}
                           aria-label={`Số tiền trả cho ${entry.entryNumber}`}
                           className={`focus-ring w-36 min-h-[44px] rounded-[var(--radius-input)] border bg-white px-3 text-right text-[16px] text-text-primary ${problem ? 'border-status-error' : 'border-brand-dark/25'}`}

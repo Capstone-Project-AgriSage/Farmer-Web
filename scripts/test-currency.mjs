@@ -5,7 +5,7 @@ import ts from 'typescript'
 const source = readFileSync(new URL('../src/data/format.ts', import.meta.url), 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const money = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
-const cases = [[3533128.571429, '3.533.129 đ'], [74195700, '74.195.700 đ'], [0, '0 đ'], [0.49, '0 đ'], [-0.49, '0 đ'], [0.5, '1 đ'], [-0.5, '-1 đ'], [-3533128.571429, '-3.533.129 đ'], [999.5, '1.000 đ']]
+const cases = [[NaN, '—'], [Infinity, '—'], [-Infinity, '—'], [-0, '0 đ'], [3533128.571429, '3.533.129 đ'], [74195700, '74.195.700 đ'], [0, '0 đ'], [0.49, '0 đ'], [-0.49, '0 đ'], [0.5, '1 đ'], [-0.5, '-1 đ'], [-3533128.571429, '-3.533.129 đ'], [999.5, '1.000 đ']]
 for (const name of ['formatCurrency', 'formatVnd']) {
   for (const [value, expected] of cases) assert.equal(money[name](value), expected, `${name}(${value})`)
 }

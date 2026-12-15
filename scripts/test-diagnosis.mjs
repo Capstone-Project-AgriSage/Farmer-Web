@@ -499,10 +499,10 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Huỷ ca chẩn đoán' }).count(), 0, 'a case with a result cannot be cancelled')
     assert.equal(await textOf(page.getByTestId('case-status')), 'Đã có kết quả')
 
-    page.on('dialog', (dialog) => dialog.accept())
     await page.goto(base + '/ai-doctor/cases/case-wait')
     await page.getByText('AI đang phân tích ảnh').waitFor()
     await page.getByRole('button', { name: 'Huỷ ca chẩn đoán' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Huỷ ca', exact: true }).click()
     await page.getByText('Đã huỷ ca chẩn đoán.').waitFor()
     assert.equal(await textOf(page.getByTestId('case-status')), 'Đã huỷ')
     assert.equal(state.requests.filter((r) => r.path.endsWith('/case-wait/cancel')).length, 1)

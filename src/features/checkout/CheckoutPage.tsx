@@ -1,5 +1,8 @@
+import CartReadStatus from '../cart/components/CartReadStatus'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import type { CheckoutRequest } from '../../api/types'
+import { useAuth } from '../../context/AuthContext'
 import { ordersApi } from '../../api/ordersApi'
 import { startPayosPayment } from './payos'
 import { ApiError, describeApiError } from '../../api/client'
@@ -20,12 +23,18 @@ import OrderSummarySidebar from './components/OrderSummarySidebar'
 
 
 export default function CheckoutPage() {
-  const { items, subtotal, refreshCart, isLoading } = useCart()
+  const { items, subtotal, refreshCart, isLoading, loadFailed } = useCart()
   const { hasPermission } = usePermissions()
   const navigate = useNavigate()
   useDocumentTitle('Thanh toán đơn hàng')
 
-  const [address, setAddress] = useState<AddressFormValues>(addressFormDefaults)
+  const { farmer } = useAuth()
+  const submitting = useRef(false)
+  const [address, setAddress] = useState<AddressFormValues>(() => ({
+    ...addressFormDefaults,
+    recipientName: farmer.name,
+    phone: farmer.phone,
+  }))
   const [addressErrors, setAddressErrors] = useState<AddressFormErrors>({})
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('payos')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -44,12 +53,13 @@ export default function CheckoutPage() {
   const canConfirm = items.length > 0 && !isLoading && !blockedNotice && hasPermission('MY_ORDERS.CHECKOUT')
     && hasPermission(paymentMethod === 'payos' ? 'MY_PAYMENTS.CREATE' : 'MY_CREDIT.READ')
 
-  const handleAddressChange = (field: keyof AddressFormValues, value: string) => {
+  const handleAddressChange = <K extends keyof AddressFormValues,>(field: K, value: AddressFormValues[K]) => {
+    setAddressErrors(prev => field === 'useAddressBook' ? {} : prev[field] ? { ...prev, [field]: undefined } : prev)
     setAddress((prev) => ({ ...prev, [field]: value }))
   }
 
   const handleConfirm = async () => {
-    if (!canConfirm || items.length === 0) return
+    if (submitting.current || !canConfirm || items.length === 0) return
     const errors = validateAddressForm(address)
     setAddressErrors(errors)
     if (Object.keys(errors).length > 0) {
@@ -57,10 +67,12 @@ export default function CheckoutPage() {
       return
     }
 
+    submitting.current = true
     setIsSubmitting(true)
     setSubmitError(null)
     try {
-      const payload: any = {
+      const payload: CheckoutRequest = {
+        note: address.note.trim() || undefined,
         source: 'FARMER_WEB',
         // Paying into the debt book is a credit order; payOS settles the full amount before the store confirms.
         settlementType: paymentMethod === 'credit' ? 'CREDIT' : 'FULL_PAYMENT',
@@ -101,7 +113,6 @@ export default function CheckoutPage() {
 
       navigate(`/order-success?orderId=${order.id}`)
     } catch (err) {
-      console.error(err)
       if (err instanceof ApiError && /credit refused/i.test(err.detail ?? '')) {
         setSubmitError('Bác chưa đủ điều kiện mua chịu (hết hạn mức hoặc chưa có hồ sơ tín dụng). Bác chọn thanh toán payOS nhé.')
       } else if (err instanceof ApiError && /empty/i.test(err.detail ?? '')) {
@@ -110,9 +121,12 @@ export default function CheckoutPage() {
         setSubmitError(describeApiError(err, 'Có lỗi xảy ra khi tạo đơn hàng. Bác thử lại nhé.'))
       }
     } finally {
+      submitting.current = false
       setIsSubmitting(false)
     }
   }
+
+  if (!items.length && loadFailed) return <CartReadStatus />
 
   if (items.length === 0) {
     return (
@@ -137,9 +151,9 @@ export default function CheckoutPage() {
     <div className="bg-brand-cream text-brand-dark">
       <CheckoutStepper />
 
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 lg:px-8 py-5 lg:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+          <div className="lg:col-span-7 min-w-0 space-y-4">
             <div ref={addressFormRef}>
               <AddressForm
                 values={address}

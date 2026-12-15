@@ -110,6 +110,60 @@ try {
     await context.close()
   })
 
+  await check('failed cart reads show retry instead of an empty cart', async () => {
+    const { context, page, errors } = await fixture(cartOf([lineOf('a')]))
+    let failed = true
+    await page.route('**/api/me/cart', route => failed
+      ? route.fulfill({ status: 503, json: { title: 'Unavailable' } })
+      : route.fallback())
+    await page.goto(base + '/cart')
+    await page.getByText(/Chưa tải được giỏ hàng/).waitFor()
+    assert.equal(await page.getByText('Giỏ hàng của bạn đang trống').count(), 0)
+    failed = false
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await checkoutButton(page).waitFor()
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  await check('checkout keeps the manual draft and sends the note once during repeated confirmation', async () => {
+    const { context, page, errors } = await fixture(cartOf([lineOf('a')]))
+    const submissions = []
+    await page.route('**/api/me/addresses', route => route.fulfill({ json: [{
+      id: 'address1', recipientName: 'Nguyễn Văn A', recipientPhone: '0901234567',
+      addressLine: 'Ấp 1', province: 'Cần Thơ', district: 'Huyện Thới Lai', ward: 'Xã Tân Thạnh', isDefault: true,
+    }] }))
+    await page.route('**/api/me/orders', async route => {
+      submissions.push(route.request().postDataJSON())
+      await new Promise(resolve => setTimeout(resolve, 200))
+      await route.fulfill({ status: 422, json: { detail: 'Thử lại sau' } })
+    })
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.goto(base + '/checkout')
+    await page.locator('#checkout-note').fill('Gọi trước khi giao')
+    const manual = page.getByRole('radio', { name: 'Nhập địa chỉ mới' })
+    await manual.check()
+    await page.locator('#checkout-recipient').fill('Nguyễn Văn B')
+    await page.locator('#checkout-address-detail').fill('Số 22')
+    const saved = page.getByRole('radio', { name: /Chọn từ sổ địa chỉ/ })
+    await saved.check()
+    await manual.check()
+    assert.equal(await page.locator('#checkout-recipient').inputValue(), 'Nguyễn Văn B')
+    assert.equal(await page.locator('#checkout-address-detail').inputValue(), 'Số 22')
+    await saved.check()
+    const confirm = page.getByRole('button', { name: /Xác nhận đặt hàng/ })
+    await confirm.evaluate(button => { button.click(); button.click() })
+    await page.getByRole('alert').first().waitFor()
+    assert.equal(submissions.length, 1)
+    assert.equal(submissions[0].note, 'Gọi trước khi giao')
+    assert.equal(submissions[0].addressId, 'address1')
+    assert.equal(submissions[0].deliveryAddress, undefined)
+    assert.equal(await page.locator('#checkout-note').inputValue(), 'Gọi trước khi giao')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
   await check('the checkout page explains the shortage and offers no confirm button', async () => {
     const { context, page, errors } = await fixture(cartOf([lineOf('a'), SHORT]))
     await page.goto(base + '/checkout')

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CartReadStatus from './components/CartReadStatus'
 import PermissionAction from '../../components/auth/PermissionAction'
 import { Link, useNavigate } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
@@ -9,7 +10,7 @@ import CartSummarySidebar from './components/CartSummarySidebar'
 import { isShortOfStock } from '../../api/types'
 
 export default function CartPage() {
-  const { items, subtotal, updateQuantity, removeFromCart, clearCart, refreshCart, isLoading, showToast } = useCart()
+  const { items, subtotal, updateQuantity, removeFromCart, clearCart, refreshCart, loadFailed, isLoading, showToast } = useCart()
   const navigate = useNavigate()
   useDocumentTitle('Giỏ hàng của tôi')
   const [checking, setChecking] = useState(false)
@@ -34,6 +35,8 @@ export default function CartPage() {
 
   const hasUnavailableItem = items.some(item => !item.isAvailable)
   const hasStockShortage = items.some(isShortOfStock)
+
+  if (!items.length && (isLoading || loadFailed)) return <CartReadStatus />
 
   if (items.length === 0) {
     return (

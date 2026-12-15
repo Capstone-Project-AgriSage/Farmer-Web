@@ -160,14 +160,14 @@ try {
   const closedReason = 'Đã quá 7 ngày kể từ ngày nhận hàng nên đơn này không còn đổi hoặc trả được (chính sách đổi trả của cửa hàng).'
   const closed = await fixture({ source: { ...source, returnBlockedReason: closedReason, items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, returnDeadline: '2026-11-01', sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
   await closed.page.getByText(closedReason, { exact: true }).waitFor()
-  assert.equal(await closed.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
+  assert.equal(await closed.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).count(), 0)
   pass('past 7 days: the store reason is shown and no request can start')
   await closed.context.close()
 
   const lockReason = 'Đơn này đã đổi hàng (TH-9). Hàng mới nằm ở đơn thay thế DH-09; muốn trả hoặc đổi tiếp, vui lòng làm trên đơn đó.'
   const exchanged = await fixture({ source: { ...source, returnBlockedReason: lockReason, replacementOrderId: otherOrder, replacementOrderNumber: 'DH-09', items: source.items.map(i => ({ ...i, returnableBaseQuantity: 0, sources: i.sources.map(x => ({ ...x, returnableBaseQuantity: 0 })) })) } })
   await exchanged.page.getByText(lockReason, { exact: false }).waitFor()
-  assert.equal(await exchanged.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).isDisabled(), true)
+  assert.equal(await exchanged.page.getByRole('button', { name: 'Yêu cầu trả hàng', exact: true }).count(), 0)
   assert.equal(await exchanged.page.getByRole('link', { name: 'Mở đơn thay thế DH-09' }).getAttribute('href'), `/orders/${otherOrder}`)
   pass('an exchanged order locks returns and links to the replacement order')
   await exchanged.context.close()

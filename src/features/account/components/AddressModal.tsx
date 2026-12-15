@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import Modal from '../../../components/ui/Modal'
 import { describeApiError } from '../../../api/client'
 import type { AddressRequest, AddressResponse, AddressType } from '../../../api/types'
@@ -26,43 +26,39 @@ const inputClass =
 const labelClass = 'block text-[15px] text-text-secondary mb-1.5'
 
 export default function AddressModal({ isOpen, onClose, onSave, initialData }: AddressModalProps) {
-  const [formData, setFormData] = useState<AddressRequest>(emptyForm)
+  if (!isOpen) return null
+  return <AddressEditor key={initialData?.id ?? 'new'} initialData={initialData} onClose={onClose} onSave={onSave} />
+}
+
+// A fresh editor per opening and record. Background refreshes must not erase user edits.
+function AddressEditor({ initialData, onSave, onClose }: Omit<AddressModalProps, 'isOpen'>) {
+  const [formData, setFormData] = useState<AddressRequest>(() => initialData ? {
+    recipientName: initialData.recipientName,
+    recipientPhone: initialData.recipientPhone,
+    province: initialData.province,
+    district: initialData.district || 'Huyện Thới Lai',
+    ward: initialData.ward || 'Thị trấn Thới Lai',
+    addressLine: initialData.addressLine,
+    addressType: initialData.addressType,
+    isDefault: initialData.isDefault,
+  } : emptyForm)
+  const submitting = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (isOpen) {
-      setError(null)
-      if (initialData) {
-        setFormData({
-          recipientName: initialData.recipientName,
-          recipientPhone: initialData.recipientPhone,
-          province: initialData.province,
-          district: initialData.district || 'Huyện Thới Lai',
-          ward: initialData.ward || 'Thị trấn Thới Lai',
-          addressLine: initialData.addressLine,
-          addressType: initialData.addressType,
-          isDefault: initialData.isDefault
-        })
-      } else {
-        setFormData(emptyForm)
-      }
-    }
-  }, [isOpen, initialData])
-
-  if (!isOpen) return null
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setIsSubmitting(true)
     setError(null)
     try {
       await onSave(formData)
       onClose()
     } catch (err) {
-      console.error(err)
       setError(describeApiError(err, 'Có lỗi xảy ra, vui lòng thử lại.'))
     } finally {
+      submitting.current = false
       setIsSubmitting(false)
     }
   }

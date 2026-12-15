@@ -1,3 +1,4 @@
+import { lockPageScroll } from '../ui/scrollLock'
 import NotificationBell from '../../features/notifications/NotificationBell'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -62,11 +63,12 @@ export default function Header({ cartCount }: HeaderProps) {
 
   useEffect(() => {
     if (!isMenuOpen) return
-    document.body.style.overflow = 'hidden'
+    const unlock = lockPageScroll()
     // Wait a tick: the panel is still visibility:hidden on the first frame of its fade-in and cannot take focus yet.
     const focusTimer = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>('a[href]')?.focus(), 60)
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('.modal-overlay')) return
       if (event.key === 'Escape') {
         setIsMenuOpen(false)
         toggleRef.current?.focus()
@@ -91,7 +93,7 @@ export default function Header({ cartCount }: HeaderProps) {
     document.addEventListener('keydown', onKeyDown)
     return () => {
       window.clearTimeout(focusTimer)
-      document.body.style.overflow = ''
+      unlock()
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [isMenuOpen])

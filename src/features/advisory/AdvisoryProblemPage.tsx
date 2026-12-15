@@ -48,7 +48,7 @@ export default function AdvisoryProblemPage() {
   // The area the farmer entered last time is in the box already and is used for the first request (one call, not two).
   const [remembered] = useState(readRememberedArea)
   const [areaText, setAreaText] = useState(remembered?.text ?? '')
-  const [unit, setUnit] = useState<AreaUnit>(remembered?.unit ?? 'cong')
+  const [unit, setUnit] = useState<AreaUnit>(remembered?.unit ?? 'm2')
   const [stage, setStage] = useState<GrowthStage | undefined>(undefined)
   const [areaError, setAreaError] = useState<string | null>(null)
   const [applied, setApplied] = useState<Applied>(() => {
@@ -203,7 +203,7 @@ export default function AdvisoryProblemPage() {
                   {areaError}
                 </p>
               )}
-              <p className="mt-2 text-[14px] text-text-muted">1 công = 1.000 m², 1 sào = 360 m².</p>
+              <p className="mt-2 text-[14px] text-text-muted">1 ha = 10.000 m².</p>
             </div>
 
             {isRice && (

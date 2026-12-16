@@ -1,7 +1,7 @@
 import CartReadStatus from '../cart/components/CartReadStatus'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { CheckoutRequest } from '../../api/types'
+import type { CheckoutRequest, CreditPlanChoice } from '../../api/types'
 import { useAuth } from '../../context/AuthContext'
 import { ordersApi } from '../../api/ordersApi'
 import { startPayosPayment } from './payos'
@@ -37,6 +37,8 @@ export default function CheckoutPage() {
   }))
   const [addressErrors, setAddressErrors] = useState<AddressFormErrors>({})
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('payos')
+  const [creditPlan, setCreditPlan] = useState<CreditPlanChoice | null>(null)
+  const [quoteVersion, setQuoteVersion] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const addressFormRef = useRef<HTMLDivElement>(null)
@@ -50,7 +52,9 @@ export default function CheckoutPage() {
     : items.some(isShortOfStock)
       ? 'Cửa hàng không đủ hàng cho một số sản phẩm. Vui lòng giảm số lượng trong giỏ hàng.'
       : null
-  const canConfirm = items.length > 0 && !isLoading && !blockedNotice && hasPermission('MY_ORDERS.CHECKOUT')
+  const planHint = paymentMethod !== 'credit' || creditPlan?.termsAccepted ? null
+    : creditPlan ? 'Bác đánh dấu đồng ý điều khoản mua chịu để đặt đơn.' : 'Bác chọn cách trả để đặt đơn mua chịu.'
+  const canConfirm = !planHint && items.length > 0 && !isLoading && !blockedNotice && hasPermission('MY_ORDERS.CHECKOUT')
     && hasPermission(paymentMethod === 'payos' ? 'MY_PAYMENTS.CREATE' : 'MY_CREDIT.READ')
 
   const handleAddressChange = <K extends keyof AddressFormValues,>(field: K, value: AddressFormValues[K]) => {
@@ -78,6 +82,7 @@ export default function CheckoutPage() {
         settlementType: paymentMethod === 'credit' ? 'CREDIT' : 'FULL_PAYMENT',
         // Online orders are always delivered; someone who wants to collect goes to the counter and is served there.
         fulfillmentType: 'DELIVERY',
+        creditPlan: paymentMethod === 'credit' ? creditPlan : undefined,
       }
 
       if (hasPermission('MY_PROFILE.READ') && address.useAddressBook && address.selectedAddressId) {
@@ -113,7 +118,17 @@ export default function CheckoutPage() {
 
       navigate(`/order-success?orderId=${order.id}`)
     } catch (err) {
-      if (err instanceof ApiError && /credit refused/i.test(err.detail ?? '')) {
+      const planProblem = err instanceof ApiError ? err.errors?.creditPlan?.[0] : undefined
+      if (planProblem) {
+        // The store's terms or the season changed since the quote: show the new ones and ask again.
+        setQuoteVersion((version) => version + 1)
+        setSubmitError(planProblem === 'TERMS_CHANGED'
+          ? 'Đại lý vừa đổi điều khoản mua chịu. Bác xem lại lịch trả rồi đồng ý lại.'
+          : 'Cách trả bác chọn không còn áp dụng được cho đơn này. Bác chọn lại cách trả.')
+      } else if (err instanceof ApiError && /OVERDUE_DEBT/.test(err.detail ?? '')) {
+        setQuoteVersion((version) => version + 1)
+        setSubmitError('Bác đang có khoản nợ đã qua hạn. Bác trả xong phần đó rồi mua chịu tiếp, hoặc chọn thanh toán payOS.')
+      } else if (err instanceof ApiError && /credit refused/i.test(err.detail ?? '')) {
         setSubmitError('Bác chưa đủ điều kiện mua chịu (hết hạn mức hoặc chưa có hồ sơ tín dụng). Bác chọn thanh toán payOS nhé.')
       } else if (err instanceof ApiError && /empty/i.test(err.detail ?? '')) {
         setSubmitError('Giỏ hàng đang trống. Bác thêm sản phẩm vào giỏ trước khi thanh toán.')
@@ -169,6 +184,9 @@ export default function CheckoutPage() {
                 setSubmitError(null)
               }}
               total={total}
+              creditPlan={creditPlan}
+              onCreditPlanChange={setCreditPlan}
+              quoteVersion={quoteVersion}
             />
           </div>
 
@@ -180,6 +198,7 @@ export default function CheckoutPage() {
             onConfirm={handleConfirm}
             isSubmitting={isSubmitting}
             canConfirm={canConfirm}
+            hint={planHint}
             error={submitError ?? blockedNotice}
           />
         </div>

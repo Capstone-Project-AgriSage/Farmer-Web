@@ -69,6 +69,80 @@ export interface CheckoutRequest {
   addressId?: string | null;
   deliveryAddress?: Omit<AddressRequest, 'addressType' | 'isDefault'> | null;
   note?: string | null;
+  /** CREDIT only: how it will be paid, from the quote the farmer saw and agreed to. */
+  creditPlan?: CreditPlanChoice | null;
+}
+
+export type CreditPlanType = 'END_OF_MONTH' | 'INSTALLMENTS' | 'SEASON_END'
+
+export interface CreditPlanChoice {
+  plan: CreditPlanType;
+  installments?: number;
+  termsAccepted: boolean;
+  /** Of the quote shown; the server refuses the order (TERMS_CHANGED) when the store's terms are no longer these. */
+  termsKey: string;
+}
+
+export interface CreditPayment {
+  number: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  total: number;
+}
+
+export interface CreditPlanOption {
+  plan: CreditPlanType;
+  installments: number;
+  available: boolean;
+  unavailableReason: 'AMOUNT_TOO_SMALL' | 'NO_OPEN_SEASON' | null;
+  totalInterest: number;
+  totalAmount: number;
+  payments: CreditPayment[];
+  season?: SeasonRef | null;
+}
+
+/** POST /api/me/credit-plans/quote: payments as if the goods were received today and everything is paid on time. */
+export interface CreditPlanQuote {
+  amount: number;
+  receivedOn: string;
+  interestFreeMonths: number;
+  monthlyInterestRate: number;
+  overdueMonthlyRate: number;
+  minInstallmentPrincipal: number;
+  termsKey: string;
+  eligible: boolean;
+  reasonCode: string;
+  availableCredit: number;
+  overdueAmount: number;
+  plans: CreditPlanOption[];
+}
+
+/** The plan an order was accepted with. `payments` is empty once goods were received: the debts are the schedule then. */
+export interface OrderCreditPlan {
+  plan: CreditPlanType;
+  installments: number;
+  interestFreeMonths: number;
+  monthlyInterestRate: number;
+  overdueMonthlyRate: number;
+  acceptedAt: string;
+  payments: CreditPayment[];
+}
+
+/** The three outstanding parts add up to outstandingAmount. planType null: a debt that bears no interest. */
+export interface DebtInterestInfo {
+  planType: CreditPlanType | null;
+  installmentNumber: number;
+  installmentCount: number;
+  receivedOn: string | null;
+  principalOutstanding: number;
+  interestOutstanding: number;
+  overdueInterestOutstanding: number;
+  /** All interest added so far, paid or not. */
+  interestAmount: number;
+  overdueInterestAmount: number;
+  /** Not owed yet: what this payment will still get by its due date when everything is paid on time. */
+  upcomingInterest?: number;
 }
 
 /** A farmer's request to extend one debt entry; the store answers by extending it (APPROVED) or rejecting it with a note.
@@ -159,6 +233,7 @@ export interface OrderResponse {
   cancelledAt: string | null;
   cancelReason: string | null;
   items: OrderItemResponse[];
+  creditPlan?: OrderCreditPlan | null;
 }
 
 /** Row of GET /api/me/orders — summary only, the lines come with the single-order call. */
@@ -318,7 +393,7 @@ export interface DebtEntryListItem {
   orderNumber: string | null;
   originalAmount: number;
   totalPaid: number;
-  /** Returns, reductions and write-offs: originalAmount = totalPaid + reducedAmount + outstandingAmount (absent on an older API). */
+  /** Returns, reductions and write-offs: originalAmount + interest = totalPaid + reducedAmount + outstandingAmount (absent on an older API). */
   reducedAmount?: number;
   outstandingAmount: number;
   dueDate: string;
@@ -334,6 +409,7 @@ export interface DebtEntryListItem {
   isRolledOver?: boolean;
   /** null once the entry is fully paid. */
   dueState?: DueState | null;
+  interest?: DebtInterestInfo | null;
 }
 
 export interface DebtTransaction {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { creditApi } from '../../../api/creditApi'
-import type { MyCreditSummary, MyCurrentSeason } from '../../../api/types'
-import { DUE_RULE_LABEL, formatDate } from '../../debt/debtLabels'
+import { Link } from 'react-router-dom'
+import type { CreditPlanChoice, CreditPlanQuote, MyCreditSummary } from '../../../api/types'
+import CreditPlanPicker from './CreditPlanPicker'
 import { formatVnd } from '../../../data/format'
 import { STORE } from '../../../config/store'
 import { usePermissions } from '../../../context/PermissionContext'
@@ -13,12 +14,19 @@ interface PaymentMethodSelectorProps {
   paymentMethod: PaymentMethod
   onPaymentMethodChange: (method: PaymentMethod) => void
   total: number
+  creditPlan: CreditPlanChoice | null
+  onCreditPlanChange: (value: CreditPlanChoice | null) => void
+  /** Changes when the server said the terms are no longer those shown: a new quote is loaded. */
+  quoteVersion: number
 }
 
 export default function PaymentMethodSelector({
   paymentMethod,
   onPaymentMethodChange,
   total,
+  creditPlan,
+  onCreditPlanChange,
+  quoteVersion,
 }: PaymentMethodSelectorProps) {
   const { hasPermission } = usePermissions()
   const canReadCredit = hasPermission('MY_CREDIT.READ')
@@ -27,9 +35,9 @@ export default function PaymentMethodSelector({
   // it again when the order is created, so this only decides what the page offers.
   const [credit, setCredit] = useState<MyCreditSummary | null>(null)
   const [creditState, setCreditState] = useState<'loading' | 'ready' | 'none'>('loading')
-  // The season (and so the due date) this credit order would get. Only an estimate: the real date is set on delivery.
-  const canReadSeason = hasPermission('MY_CROP_SEASONS.READ')
-  const [season, setSeason] = useState<MyCurrentSeason | null>(null)
+  const [quote, setQuote] = useState<CreditPlanQuote | null>(null)
+  const [quoteFailed, setQuoteFailed] = useState(false)
+  const [quoteRetry, setQuoteRetry] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -53,22 +61,27 @@ export default function PaymentMethodSelector({
     }
   }, [canReadCredit])
 
-  useEffect(() => {
-    let cancelled = false
-    if (!canReadSeason || !canReadCredit) {
-      setSeason(null)
-      return
-    }
-    creditApi.getCurrentSeason().then((result) => !cancelled && setSeason(result)).catch(() => !cancelled && setSeason(null))
-    return () => {
-      cancelled = true
-    }
-  }, [canReadSeason, canReadCredit])
-
   const creditActive = canReadCredit && creditState === 'ready' && credit?.status?.toUpperCase() === 'ACTIVE'
   const availableCredit = creditActive && credit ? credit.availableCredit : 0
   const notEnough = creditActive && total > availableCredit
-  const isCreditDisabled = !creditActive || notEnough
+  const overdue = quote?.reasonCode === 'OVERDUE_DEBT' ? quote.overdueAmount : 0
+  const isCreditDisabled = !creditActive || notEnough || (quote !== null && !quote.eligible)
+
+  // The plans for this order's amount. Another amount or other terms mean another schedule, so the choice starts again.
+  useEffect(() => {
+    let cancelled = false
+    setQuote(null)
+    setQuoteFailed(false)
+    onCreditPlanChange(null)
+    if (!creditActive || notEnough || total <= 0) return
+    creditApi
+      .quotePlans(total)
+      .then((result) => !cancelled && setQuote(result))
+      .catch(() => !cancelled && setQuoteFailed(true))
+    return () => {
+      cancelled = true
+    }
+  }, [creditActive, notEnough, total, quoteVersion, quoteRetry, onCreditPlanChange])
 
   // A credit choice that stopped being possible (smaller limit, bigger cart) goes back to payOS.
   useEffect(() => {
@@ -126,8 +139,7 @@ export default function PaymentMethodSelector({
           )}
         </div></PermissionAction>
         <PermissionAction codes={['MY_CREDIT.READ']}><div
-          onClick={() => !isCreditDisabled && onPaymentMethodChange('credit')}
-          className={`p-4 transition-colors ${isCreditDisabled ? 'opacity-60 cursor-not-allowed bg-brand-light/30' : 'cursor-pointer bg-brand-light/60 hover:bg-brand-cream'} ${
+          className={`p-4 transition-colors ${isCreditDisabled ? 'bg-brand-light/30' : 'bg-brand-light/60'} ${
             paymentMethod === 'credit'
               ? 'border border-brand-dark'
               : 'border border-brand-dark/10'
@@ -136,8 +148,8 @@ export default function PaymentMethodSelector({
           <label className={`flex items-start justify-between ${isCreditDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
             <div className="flex items-start gap-3">
               <input
-                readOnly
                 checked={paymentMethod === 'credit'}
+                onChange={() => onPaymentMethodChange('credit')}
                 disabled={isCreditDisabled}
                 className="text-brand-dark focus:ring-0 mt-0.5 w-4 h-4 accent-brand-dark disabled:opacity-50"
                 name="payment_method"
@@ -146,12 +158,9 @@ export default function PaymentMethodSelector({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-brand-dark">Ghi vào Sổ nợ ({STORE.shortName})</span>
-                  <span className="px-2 py-0.5 rounded-full bg-brand-dark text-white text-[10px] tracking-wide ">
-                    0% Lãi suất
-                  </span>
                 </div>
                 <p className="text-xs text-brand-dark/60 mt-1">
-                  Mua trước vật tư trong hạn mức đại lý cấp, trả sau. Hai bên theo dõi minh bạch trên hệ thống.
+                  Nhận hàng trước, trả sau: cuối tháng, trả góp hằng tháng hoặc cuối vụ.
                 </p>
                 {creditState === 'loading' && (
                   <p className="mt-2 text-[11px] text-brand-dark/60">Đang tải hạn mức...</p>
@@ -172,23 +181,16 @@ export default function PaymentMethodSelector({
                       <span>
                         Hạn mức khả dụng: <strong className="text-brand-dark font-helvetica-neue">{formatVnd(availableCredit)}</strong>
                       </span>
-                      {season?.expectedDueDate ? (
-                        <span>
-                          Hạn trả dự kiến: <strong className="text-brand-dark font-helvetica-neue">{formatDate(season.expectedDueDate)}</strong>
-                          {season.name ? ` (${season.name})` : ''}
-                        </span>
-                      ) : credit.paymentTermDays ? (
-                        <span>Hạn thanh toán: {credit.paymentTermDays} ngày</span>
-                      ) : null}
                       {notEnough ? (
                         <span className="text-rose-600 font-medium bg-rose-50 px-1.5 py-0.5 border border-rose-200">Không đủ hạn mức</span>
                       ) : (
-                        <span className="text-brand-green">• Đủ điều kiện thanh toán</span>
+                        overdue === 0 && <span className="text-brand-green">Đủ điều kiện mua chịu</span>
                       )}
                     </div>
-                    {season?.expectedDueDate && (
-                      <p className="text-[11px] text-brand-dark/60 mt-1.5">
-                        Đây là hạn dự kiến, {DUE_RULE_LABEL[season.dueRule] ?? 'theo quy định của đại lý'}. Hạn thật được tính khi đại lý giao hàng cho bác.
+                    {overdue > 0 && (
+                      <p role="status" className="text-[13px] text-rose-700 mt-1.5 leading-relaxed">
+                        Bác đang có {formatVnd(overdue)} nợ đã qua hạn. Bác trả xong phần này thì mua chịu tiếp được.{' '}
+                        <Link to="/debt" className="underline underline-offset-4">Xem Sổ nợ</Link>
                       </p>
                     )}
                     {notEnough && (
@@ -202,6 +204,18 @@ export default function PaymentMethodSelector({
             </div>
             <span className="material-symbols-outlined text-brand-green text-[22px]">credit_score</span>
           </label>
+          {paymentMethod === 'credit' && !isCreditDisabled && (
+            quote ? (
+              <CreditPlanPicker quote={quote} value={creditPlan} onChange={onCreditPlanChange} />
+            ) : quoteFailed ? (
+              <p role="alert" className="mt-4 text-[14px] text-rose-700">
+                Chưa tải được các cách trả.{' '}
+                <button type="button" onClick={() => setQuoteRetry((n) => n + 1)} className="min-h-[44px] underline underline-offset-4">Tải lại</button>
+              </p>
+            ) : (
+              <p role="status" className="mt-4 text-[14px] text-text-secondary">Đang tải các cách trả...</p>
+            )
+          )}
         </div></PermissionAction>
       </div>
     </div>

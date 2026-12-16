@@ -33,6 +33,8 @@ export const SOURCE_LABEL: Record<string, string> = {
 export const TRANSACTION_LABEL: Record<string, string> = {
   CREDIT_SALE: 'Ghi nợ từ đơn hàng',
   PAYMENT: 'Trả nợ',
+  INTEREST: 'Lãi trong kỳ',
+  OVERDUE_INTEREST: 'Lãi trả trễ',
   ADJUSTMENT_IN: 'Điều chỉnh tăng nợ',
   ADJUSTMENT_OUT: 'Điều chỉnh giảm nợ',
   RETURN: 'Trả hàng, giảm nợ',

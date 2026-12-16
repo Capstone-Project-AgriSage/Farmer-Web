@@ -15,6 +15,8 @@ interface OrderSummarySidebarProps {
   canConfirm: boolean
   /** Why the last attempt to place the order failed, shown right above the button. */
   error?: string | null
+  /** What is still missing before the order can be placed. */
+  hint?: string | null
 }
 
 export default function OrderSummarySidebar({
@@ -26,6 +28,7 @@ export default function OrderSummarySidebar({
   isSubmitting,
   canConfirm,
   error,
+  hint,
 }: OrderSummarySidebarProps) {
   return (
     <div className="lg:col-span-5 space-y-5 sticky top-20">
@@ -117,7 +120,8 @@ export default function OrderSummarySidebar({
             </span>
           )}
         </button></PermissionAction>}
-        {!canConfirm && !error && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
+        {!canConfirm && hint && <p role="status" className="bg-brand-light px-4 py-3 text-[15px] leading-relaxed text-brand-dark">{hint}</p>}
+        {!canConfirm && !error && !hint && <p role="status" className="text-sm text-brand-dark/65">Bác cần quyền sử dụng phương thức thanh toán đã chọn để xác nhận đơn hàng.</p>}
         <div className="space-y-2 pt-2 border-t border-brand-dark/10 text-[11px] text-brand-dark/60">
           <div className="flex items-start gap-2">
             <span className="material-symbols-outlined text-[15px] text-brand-green flex-shrink-0 mt-0.5">

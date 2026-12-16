@@ -265,7 +265,7 @@ export default function PolicyPage() {
               <Bullets>
                 <li>Giá do Đại lý niêm yết. Khi đặt hàng, máy chủ tính lại giá và tổng tiền; số tiền trên đơn đã xác nhận là số tiền cuối cùng.</li>
                 <li>Đơn được Đại lý xác nhận thì hàng mới được giữ. Đơn thanh toán ngay phải trả đủ trước khi xác nhận.</li>
-                <li>Hàng có thể giao làm nhiều chuyến. Đại lý chỉ giao hàng còn hạn sử dụng.</li>
+                <li>Đơn trả ngay có thể giao làm nhiều chuyến; đơn mua chịu chỉ giao một lần, phần bạn không nhận sẽ hủy. Đại lý chỉ giao hàng còn hạn sử dụng.</li>
               </Bullets>
             </Block>
 
@@ -280,8 +280,9 @@ export default function PolicyPage() {
               <Bullets>
                 <li>Chỉ nông dân có tài khoản và được Đại lý cấp hạn mức mới mua chịu được; khách mua lẻ không mua chịu.</li>
                 <li>Khoản nợ chỉ phát sinh cho phần hàng đã giao thành công mà chưa trả. Mỗi lần nợ tăng, giảm đều được ghi vào sổ nợ.</li>
-                <li>Hạn trả theo kỳ hạn Đại lý cấp hoặc theo vụ mùa. Bạn được nhắc qua SMS và thông báo trước và sau hạn.</li>
-                <li>AgriSage không tự tính lãi, phí hay tiền phạt. Nợ quá hạn vẫn được tính vào hạn mức mua chịu.</li>
+                <li>Khi đặt đơn mua chịu, bạn chọn trả cuối tháng, trả góp hằng tháng hoặc trả cuối vụ, xem lịch trả rồi mới đồng ý. Bạn được nhắc qua SMS và thông báo trước và sau hạn.</li>
+                <li>Trả cuối tháng đúng hạn thì không lãi. Trả góp và trả cuối vụ được miễn lãi ít nhất tháng đầu; mức lãi, số tháng miễn lãi và tiền lãi từng kỳ hiện rõ trước khi bạn đồng ý.</li>
+                <li>Trả trễ thì phần trễ chịu lãi theo số ngày trễ và bạn chưa mua chịu tiếp được cho tới khi trả xong phần đó. Không có phí hay tiền phạt nào khác.</li>
                 <li>Thấy khoản nợ chưa đúng, bạn báo sai sót ngay trong mục Sổ nợ để Đại lý kiểm tra.</li>
               </Bullets>
             </Block>

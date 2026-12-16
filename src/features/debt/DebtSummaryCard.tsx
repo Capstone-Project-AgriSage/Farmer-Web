@@ -45,12 +45,12 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
             </span>
             {profileProblem}
           </span>
-        ) : credit ? (
+        ) : credit && !account?.overdueAmount ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/30 text-[15px] text-white/90">
             <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">
               verified
             </span>
-            0% lãi suất
+            Đang được mua chịu
           </span>
         ) : null}
       </div>
@@ -93,10 +93,9 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
             </span>
           </div>
 
-          {(reserved > 0 || credit.paymentTermDays) && (
+          {reserved > 0 && (
             <div className="mt-5 pt-5 border-t border-white/20 flex flex-wrap gap-x-8 gap-y-1 text-[15px] text-white/80">
-              {reserved > 0 && <span>Đang giữ cho đơn mua chịu chưa giao: {formatVnd(reserved)}</span>}
-              {credit.paymentTermDays ? <span>Hạn trả theo vụ mùa; giao ngoài vụ thì {credit.paymentTermDays} ngày kể từ ngày giao</span> : null}
+              <span>Đang giữ cho đơn mua chịu chưa giao: {formatVnd(reserved)}</span>
             </div>
           )}
         </>

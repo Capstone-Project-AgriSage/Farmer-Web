@@ -5,10 +5,11 @@ import { ApiError, describeApiError } from '../../../api/client'
 import type { OrderPaymentSummary, OrderResponse } from '../../../api/types'
 import { formatVnd } from '../../../data/format'
 import { startPayosPayment } from '../../checkout/payos'
+import OrderCreditPlan from './OrderCreditPlan'
 import { PAYMENT_METHOD, PAYMENT_STATUS, TONE_CLASSES, formatDateTime, labelOf } from '../orderLabels'
 
 interface OrderPaymentPanelProps {
-  order: Pick<OrderResponse, 'id' | 'status' | 'settlementType' | 'totalAmount'>
+  order: Pick<OrderResponse, 'id' | 'status' | 'settlementType' | 'totalAmount' | 'creditPlan'>
   summary: OrderPaymentSummary | null
   /** Called after a 409 so the parent can reload the order and its payments. */
   onStale?: () => void
@@ -60,6 +61,8 @@ export default function OrderPaymentPanel({ order, summary, onStale }: OrderPaym
           Đơn đã huỷ, Bác không cần thanh toán thêm.
           {(summary?.refunds.length ?? 0) > 0 && ' Khoản đã trả sẽ được hoàn lại như bên dưới.'}
         </p>
+      ) : isCredit && order.creditPlan ? (
+        <OrderCreditPlan orderId={order.id} plan={order.creditPlan} cancelled={isCancelled} />
       ) : isCredit ? (
         <p className="text-sm text-brand-dark/70">
           Đơn mua chịu: khoản nợ chỉ được ghi vào Sổ nợ khi cửa hàng giao hàng cho Bác, tính theo số lượng thực giao.

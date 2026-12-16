@@ -4,6 +4,7 @@ import type { AllocationPreview, DebtAccount, DebtExtensionRequest, DebtEntryDet
 export interface MyDebtEntriesQuery {
   status?: DebtEntryStatus
   collectionSeasonId?: string
+  orderId?: string
   dueState?: DueState
   page?: number
   pageSize?: number

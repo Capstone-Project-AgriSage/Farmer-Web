@@ -7,6 +7,7 @@ import { startDebtRepayment } from '../checkout/payos'
 import Modal from '../../components/ui/Modal'
 import MoneyInput from '../../components/ui/MoneyInput'
 import { formatDate } from './debtLabels'
+import { installmentText } from './creditPlanLabels'
 import { usePermissions } from '../../context/PermissionContext'
 
 interface RepayModalProps {
@@ -217,7 +218,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
                       <div className="min-w-0">
                         <label htmlFor={id} className="block text-text-primary font-medium">{entry.entryNumber}</label>
                         <span className="text-text-secondary text-sm">
-                          hạn {formatDate(entry.dueDate)} · còn {formatVnd(entry.outstandingAmount)}
+                          {[entry.orderNumber, installmentText(entry.interest)].filter(Boolean).map((text) => `${text} · `)}hạn {formatDate(entry.dueDate)} · còn {formatVnd(entry.outstandingAmount)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">

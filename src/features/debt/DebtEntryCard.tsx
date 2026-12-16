@@ -6,6 +6,7 @@ import { debtApi } from '../../api/debtApi'
 import { describeApiError } from '../../api/client'
 import type { DebtEntryDetail, DebtEntryListItem, DebtExtensionRequest } from '../../api/types'
 import { DueStateBadge } from './DebtDueGroups'
+import { canExtendPlan, installmentText, planLabel } from './creditPlanLabels'
 import { ACTION_LABEL, ENTRY_STATUS, REASON_CODE_LABEL, SOURCE_LABEL, TONE_CLASSES, TRANSACTION_LABEL, canDispute, formatDate } from './debtLabels'
 
 interface DebtEntryCardProps {
@@ -30,8 +31,11 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
   const extensionPending = extension?.status === 'PENDING'
   const extensionRejected = extension?.status === 'REJECTED'
   const extensionClosed = extension?.status === 'CLOSED'
-  // Returns, reductions and write-offs lower the debt without a payment: original = paid + reduced + outstanding.
+  // Returns, reductions and write-offs lower the debt without a payment: original + interest = paid + reduced + outstanding.
   const reduced = entry.reducedAmount ?? Math.max(0, entry.originalAmount - entry.totalPaid - entry.outstandingAmount)
+  const interest = entry.interest
+  const installment = installmentText(interest)
+  const upcoming = interest?.upcomingInterest ?? 0
 
   const toggle = async () => {
     const next = !open
@@ -77,6 +81,7 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
         <div className="space-y-3 min-w-0">
           <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
             <h3 className="text-xl font-medium tracking-tight text-text-primary">{entry.orderNumber ?? entry.entryNumber}</h3>
+            {installment && <span className="text-lg text-text-primary">{installment}</span>}
             {entry.orderNumber && <span className="text-[15px] text-text-secondary">(mã nợ {entry.entryNumber})</span>}
             <span className={`px-3 py-0.5 rounded-full border text-[13px] font-medium ${TONE_CLASSES[status.tone]}`}>{status.label}</span>
             {entry.isOverdue && !isClosed && (
@@ -120,7 +125,13 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
           )}
           <p className="text-[15px] text-text-secondary leading-relaxed">
             Hạn trả: <strong className="text-text-primary font-medium">{formatDate(entry.dueDate)}</strong> · Ngày ghi nợ: {formatDate(entry.createdAt)} · {SOURCE_LABEL[entry.sourceType] ?? entry.sourceType}
+            {interest?.planType && <> · {planLabel(interest.planType, interest.installmentCount)}</>}
           </p>
+          {!isClosed && upcoming > 0 && (
+            <p className="text-[15px] text-text-secondary leading-relaxed">
+              Đến hạn bác trả <strong className="text-text-primary font-medium">{formatVnd(entry.outstandingAmount + upcoming)}</strong>, trong đó {formatVnd(upcoming)} là lãi chưa tới ngày tính.
+            </p>
+          )}
           {(entry.collectionSeason || (entry.originalDueDate && entry.originalDueDate.slice(0, 10) !== entry.dueDate.slice(0, 10))) && (
             <p className="text-[15px] text-text-secondary leading-relaxed">
               {entry.collectionSeason && <>Thu theo vụ: <strong className="text-text-primary font-medium">{entry.collectionSeason.name}</strong></>}
@@ -133,7 +144,9 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
           <p className="text-[13px] uppercase tracking-[0.16em] text-text-secondary">Còn nợ</p>
           <p className="mt-1 text-2xl font-light tracking-tight text-text-primary">{formatVnd(entry.outstandingAmount)}</p>
           <dl className="mt-1 space-y-0.5 text-[15px] text-text-secondary">
-            <div><dt className="inline">Nợ gốc: </dt><dd className="inline text-text-primary">{formatVnd(entry.originalAmount)}</dd></div>
+            <div><dt className="inline">Tiền hàng: </dt><dd className="inline text-text-primary">{formatVnd(entry.originalAmount)}</dd></div>
+            {interest && interest.interestAmount > 0 && <div><dt className="inline">Lãi trong kỳ: </dt><dd className="inline text-text-primary">{formatVnd(interest.interestAmount)}</dd></div>}
+            {interest && interest.overdueInterestAmount > 0 && <div className="text-status-warning"><dt className="inline">Lãi trả trễ: </dt><dd className="inline">{formatVnd(interest.overdueInterestAmount)}</dd></div>}
             {entry.totalPaid > 0 && <div className="text-primary-dark"><dt className="inline">Đã trả: </dt><dd className="inline">{formatVnd(entry.totalPaid)}</dd></div>}
             {reduced > 0 && <div><dt className="inline" title="Trả hàng, giảm nợ hoặc xóa nợ">Đã giảm: </dt><dd className="inline text-text-primary">{formatVnd(reduced)}</dd></div>}
           </dl>
@@ -154,7 +167,7 @@ export default function DebtEntryCard({ entry, onDispute, extension, onRequestEx
           {open ? 'Ẩn chi tiết' : 'Xem chi tiết'}
         </button>
         <div className="flex flex-wrap items-center gap-3">
-        {canDispute(entry.status) && !extensionPending && entry.outstandingAmount > 0 && (
+        {canDispute(entry.status) && !extensionPending && entry.outstandingAmount > 0 && canExtendPlan(interest) && (
           <PermissionAction codes={["MY_DEBT.DISPUTE"]}><button
             type="button"
             onClick={() => onRequestExtension(entry)}

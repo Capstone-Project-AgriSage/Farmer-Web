@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
 import { ApiError, describeApiError } from '../../api/client'
-import type { AllocationPreview, DebtEntryListItem } from '../../api/types'
+import type { AllocationPreview, DebtEntryListItem, DebtPrepayPreview } from '../../api/types'
 import { startDebtRepayment } from '../checkout/payos'
 import Modal from '../../components/ui/Modal'
 import MoneyInput from '../../components/ui/MoneyInput'
@@ -20,6 +20,34 @@ type Mode = 'OLDEST' | 'CHOOSE'
 
 const isOpen = (e: DebtEntryListItem) => e.outstandingAmount > 0 && e.status !== 'PAID' && e.status !== 'CANCELLED'
 const cap = (e: DebtEntryListItem) => e.outstandingAmount
+// Plans whose interest runs month by month until the due date: paying part early saves the months not started yet.
+const earnsMonthlyInterest = (e: DebtEntryListItem) => e.interest?.planType === 'SEASON_END' || e.interest?.planType === 'INSTALLMENTS'
+
+/** "Trả bớt": what paying `amount` on this entry today saves in interest, asked after a short pause in typing. */
+function PrepaySaving({ entry, amount }: { entry: DebtEntryListItem; amount: number }) {
+  const [preview, setPreview] = useState<DebtPrepayPreview | null>(null)
+  useEffect(() => {
+    if (amount <= 0 || !earnsMonthlyInterest(entry)) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      debtApi.prepayPreview(entry.id, amount).then((p) => !cancelled && setPreview(p)).catch(() => !cancelled && setPreview(null))
+    }, 400)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [entry, amount])
+  // A preview for an older amount is never shown.
+  if (!preview || preview.entryId !== entry.id || preview.amount !== amount) return null
+  return (
+    <p className="basis-full text-sm text-text-secondary" data-testid={`prepay-saving-${entry.id}`}>
+      {preview.toInterest > 0 && `${formatVnd(preview.toInterest)} trả lãi đã tính, ${formatVnd(preview.toPrincipal)} trừ vào tiền gốc. `}
+      {preview.interestSaved > 0
+        ? <>Trả hôm nay, bác bớt được khoảng <strong className="text-primary-dark font-medium">{formatVnd(preview.interestSaved)}</strong> tiền lãi các tháng sau.</>
+        : 'Khoản trả này không làm giảm lãi các tháng sau (lãi tính theo tháng đã bắt đầu).'}
+    </p>
+  )
+}
 
 export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const { hasPermission } = usePermissions()
@@ -211,7 +239,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
             {entries && entries.length === 0 && <p className="text-text-secondary">Bác không còn khoản nợ nào để trả.</p>}
             {entries && entries.length > 0 && (
               <ul className="border border-brand-dark/15 bg-white rounded-[var(--radius-surface)] divide-y divide-brand-dark/10">
-                {rows.map(({ entry, text, problem }) => {
+                {rows.map(({ entry, text, n, problem }) => {
                   const id = `repay-${entry.id}`
                   return (
                     <li key={entry.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
@@ -241,6 +269,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
                           className={`focus-ring w-36 min-h-[44px] rounded-[var(--radius-input)] border bg-white px-3 text-right text-[16px] text-text-primary ${problem ? 'border-status-error' : 'border-brand-dark/25'}`}
                         />
                       </div>
+                      {!problem && <PrepaySaving entry={entry} amount={n} />}
                       {problem && (
                         <p role="alert" className="basis-full text-sm text-status-error">
                           {problem === 'over' ? `Không trả quá ${formatVnd(cap(entry))} cho khoản này.` : 'Nhập số tiền là số nguyên, lớn hơn 0.'}

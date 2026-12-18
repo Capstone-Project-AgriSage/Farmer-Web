@@ -40,7 +40,9 @@ export default function CreditPlanPicker({ quote, value, onChange }: CreditPlanP
     }
     if (plan === 'INSTALLMENTS') return `Chia ${options.map((o) => o.installments).join(', ')} kỳ, mỗi tháng trả một kỳ.`
     const [option] = options
-    return `Một lần, ngày ${formatDate(option.payments[0].dueDate)}${option.season ? ` (${option.season.name})` : ''}, ${interestText(option)}.`
+    if (plan === 'SEASON_END')
+      return `Trả dần lúc nào cũng được, hạn chót ngày ${formatDate(option.payments[0].dueDate)}${option.season ? ` (${option.season.name})` : ''}. Trả đủ vào hạn chót thì ${interestText(option)}.`
+    return `Một lần, ngày ${formatDate(option.payments[0].dueDate)}, ${interestText(option)}.`
   }
 
   return (
@@ -111,12 +113,17 @@ export default function CreditPlanPicker({ quote, value, onChange }: CreditPlanP
                     {quote.interestFreeMonths === 1 ? 'Tháng đầu' : `${quote.interestFreeMonths} tháng đầu`} không tính lãi. Các tháng sau lãi {formatRate(quote.monthlyInterestRate)} một tháng trên tiền hàng còn nợ
                     {chosen.plan === 'INSTALLMENTS' ? ', cộng lại rồi chia đều cho các tháng tính lãi.' : '.'}
                   </li>
-                  <li>Trả hết sớm thì không mất lãi của các tháng chưa tới.</li>
+                  <li>Lãi tính theo tháng: tháng nào đã bắt đầu thì tính trọn tháng đó.</li>
+                  {chosen.plan === 'SEASON_END'
+                    ? <li>Bác trả dần lúc nào cũng được, mỗi lần bao nhiêu cũng được, miễn trả đủ trước hạn chót. Trả bớt sớm thì các tháng sau ít lãi hơn.</li>
+                    : <li>Trả hết sớm thì không mất lãi của các tháng chưa tới.</li>}
                 </>
               )}
               <li>
-                Trả trễ thì phần trễ chịu lãi {formatRate(quote.overdueMonthlyRate)} một tháng, tính theo số ngày trễ. Bác trả xong phần trễ mới mua chịu tiếp được.
+                Trả trễ thì phần trễ chịu lãi {formatRate(quote.overdueMonthlyRate)} một tháng, tính theo số ngày trễ.
+                {quote.overdueCreditBlockDays ? ` Trễ quá ${quote.overdueCreditBlockDays} ngày thì bác trả xong phần trễ mới mua chịu tiếp được.` : ' Bác trả xong phần trễ mới mua chịu tiếp được.'}
               </li>
+              <li>Trả lại hàng chỉ giảm tiền hàng; tiền lãi đã tính trước đó không hoàn lại.</li>
               <li>Đơn mua chịu chỉ giao một lần. Bác nhận bao nhiêu thì ghi nợ bấy nhiêu, phần không nhận sẽ hủy.</li>
             </ul>
           </div>

@@ -127,7 +127,7 @@ export default function CheckoutPage() {
           : 'Cách trả bác chọn không còn áp dụng được cho đơn này. Bác chọn lại cách trả.')
       } else if (err instanceof ApiError && /OVERDUE_DEBT/.test(err.detail ?? '')) {
         setQuoteVersion((version) => version + 1)
-        setSubmitError('Bác đang có khoản nợ đã qua hạn. Bác trả xong phần đó rồi mua chịu tiếp, hoặc chọn thanh toán payOS.')
+        setSubmitError('Bác đang có khoản nợ quá hạn lâu. Bác trả xong phần đó rồi mua chịu tiếp, gọi cửa hàng để được xem xét, hoặc chọn thanh toán payOS.')
       } else if (err instanceof ApiError && /credit refused/i.test(err.detail ?? '')) {
         setSubmitError('Bác chưa đủ điều kiện mua chịu (hết hạn mức hoặc chưa có hồ sơ tín dụng). Bác chọn thanh toán payOS nhé.')
       } else if (err instanceof ApiError && /empty/i.test(err.detail ?? '')) {

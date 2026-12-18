@@ -115,6 +115,8 @@ export interface CreditPlanQuote {
   reasonCode: string;
   availableCredit: number;
   overdueAmount: number;
+  /** New credit is refused once a debt is more than this many days overdue. */
+  overdueCreditBlockDays?: number;
   plans: CreditPlanOption[];
 }
 
@@ -410,6 +412,18 @@ export interface DebtEntryListItem {
   /** null once the entry is fully paid. */
   dueState?: DueState | null;
   interest?: DebtInterestInfo | null;
+}
+
+/** What paying `amount` on one entry today does: interest first, then principal, and how much monthly interest the
+ * purchase then no longer gets by its due dates (0 for END_OF_MONTH, which has no interest before its due date). */
+export interface DebtPrepayPreview {
+  entryId: string;
+  amount: number;
+  toInterest: number;
+  toPrincipal: number;
+  upcomingInterestBefore: number;
+  upcomingInterestAfter: number;
+  interestSaved: number;
 }
 
 export interface DebtTransaction {

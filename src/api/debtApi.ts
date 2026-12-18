@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AllocationPreview, DebtAccount, DebtExtensionRequest, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DueState, PagedResult } from './types'
+import type { AllocationPreview, DebtAccount, DebtPrepayPreview, DebtExtensionRequest, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DueState, PagedResult } from './types'
 
 export interface MyDebtEntriesQuery {
   status?: DebtEntryStatus
@@ -42,5 +42,8 @@ export const debtApi = {
   getExtensionRequests: () => api<DebtExtensionRequest[]>('/api/me/debt/extension-requests'),
 
   // Which entries an online repayment of `amount` would settle, oldest due date first.
-  previewAllocation: (amount: number) => api<AllocationPreview>(`/api/me/debt/allocation-preview?amount=${amount}`)
+  previewAllocation: (amount: number) => api<AllocationPreview>(`/api/me/debt/allocation-preview?amount=${amount}`),
+
+  // Paying part of one entry early: how much goes to interest and principal, and the interest saved by the due dates.
+  prepayPreview: (id: string, amount: number) => api<DebtPrepayPreview>(`/api/me/debt-entries/${id}/prepay-preview?amount=${amount}`)
 }

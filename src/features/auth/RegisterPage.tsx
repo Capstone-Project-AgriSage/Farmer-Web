@@ -84,7 +84,7 @@ export default function RegisterPage() {
       try {
         const value = contact.trim()
         await register(fullName.trim(), value, password)
-        // Registration sends no SMS; a farmer who signed up with a phone goes on to confirm it (and may skip).
+        // Registration sends no SMS; a farmer who signed up with a phone goes on to confirm it (required since 2026-11-30).
         navigate(value.includes('@') ? '/' : '/verify-phone')
       } catch (err) {
         setErrors(describeRegisterError(err))

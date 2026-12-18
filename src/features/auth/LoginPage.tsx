@@ -6,11 +6,14 @@ import { isValidPhoneOrEmail } from '../../utils/validation'
 import AuthLayout from './components/AuthLayout'
 import Spinner from '../../components/ui/Spinner'
 
-/** Where to go after signing in: the page that sent the farmer here, only if it is a path of this site. */
+/**
+ * Where to go after signing in: the page that sent the farmer here, only if it is a path of this site. Not back to
+ * /verify-phone (left by signing out there): a farmer whose phone still needs confirming is taken there anyway.
+ */
 function returnPath(state: unknown): string {
   const from = (state as { from?: { pathname?: unknown; search?: unknown } } | null)?.from
   const pathname = typeof from?.pathname === 'string' ? from.pathname : ''
-  if (!pathname.startsWith('/') || pathname.startsWith('//') || pathname.startsWith('/login')) return '/'
+  if (!pathname.startsWith('/') || pathname.startsWith('//') || pathname.startsWith('/login') || pathname === '/verify-phone') return '/'
   return pathname + (typeof from?.search === 'string' ? from.search : '')
 }
 

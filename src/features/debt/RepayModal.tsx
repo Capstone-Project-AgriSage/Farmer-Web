@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatVnd } from '../../data/format'
 import { debtApi } from '../../api/debtApi'
 import { ApiError, describeApiError } from '../../api/client'
@@ -42,6 +42,7 @@ function PrepaySaving({ entry, amount }: { entry: DebtEntryListItem; amount: num
   return (
     <p className="basis-full text-sm text-text-secondary" data-testid={`prepay-saving-${entry.id}`}>
       {preview.toInterest > 0 && `${formatVnd(preview.toInterest)} trả lãi đã tính, ${formatVnd(preview.toPrincipal)} trừ vào tiền gốc. `}
+      {preview.remainingTotal != null && <>Kỳ này còn {formatVnd(preview.remainingTotal)} (gốc {formatVnd(preview.remainingPrincipal)}, lãi {formatVnd(preview.remainingInterest)}). Lãi dự kiến cả khoản mua còn {formatVnd(preview.upcomingInterestAfter)}. </>}
       {preview.interestSaved > 0
         ? <>Trả hôm nay, bác bớt được khoảng <strong className="text-primary-dark font-medium">{formatVnd(preview.interestSaved)}</strong> tiền lãi các tháng sau.</>
         : 'Khoản trả này không làm giảm lãi các tháng sau (lãi tính theo tháng đã bắt đầu).'}
@@ -55,11 +56,13 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const invalidBalance = !Number.isSafeInteger(balance) || balance < 0
   const [mode, setMode] = useState<Mode>('OLDEST')
   const [amount, setAmount] = useState(invalidBalance ? '' : String(maxPayable))
-  const [preview, setPreview] = useState<AllocationPreview | null>(null)
+  const [result, setResult] = useState<{ key: string; data: AllocationPreview | null } | null>(null)
+  const [retry, setRetry] = useState(0)
   const [entries, setEntries] = useState<DebtEntryListItem[] | null>(null)
   const [entriesError, setEntriesError] = useState(false)
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   const value = Number(amount)
@@ -70,11 +73,11 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     if (mode !== 'CHOOSE' || entries || entriesError) return
     let cancelled = false
     debtApi
-      .getEntries({ pageSize: 100 })
-      .then((page) => {
+      .getOpenEntries()
+      .then((items) => {
         if (cancelled) return
         setEntries(
-          page.items
+          items
             .filter(isOpen)
             .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.createdAt.localeCompare(b.createdAt)),
         )
@@ -97,28 +100,44 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     [entries, picked],
   )
   const chosenTotal = rows.reduce((sum, r) => sum + r.n, 0)
-  const chooseValid = rows.length > 0 && chosenTotal > 0 && rows.every((r) => !r.problem)
+  const chooseValid = rows.length > 0 && Number.isSafeInteger(chosenTotal) && chosenTotal > 0 && chosenTotal <= maxPayable && rows.every((r) => !r.problem)
 
   const valid = !invalidBalance && (mode === 'OLDEST' ? oldestValid : chooseValid)
 
-  // Which entries this amount would settle, oldest due date first; asked after a short pause in typing.
+  const selected = useMemo(() => rows.filter(r => r.n > 0).map(r => ({ debtEntryId: r.entry.id, amount: r.n })), [rows])
+  const previewKey = JSON.stringify([mode, balance, mode === 'OLDEST' ? value : selected])
+  const current = result?.key === previewKey ? result : null
+  const preview = current?.data
+  const needsPreview = mode === 'OLDEST' || selected.length > 1
+  const reconciled = !needsPreview || (!!preview &&
+    preview.amount === (mode === 'OLDEST' ? value : chosenTotal) &&
+    preview.unallocatedAmount === 0 &&
+    preview.allocations.every(a => Number.isSafeInteger(a.allocatedAmount) && a.allocatedAmount > 0 &&
+      a.allocatedAmount <= a.outstandingAmount) &&
+    preview.allocations.reduce((sum, a) => sum + a.allocatedAmount, 0) === preview.amount &&
+    new Set(preview.allocations.map(a => a.debtEntryId)).size === preview.allocations.length &&
+    (mode === 'OLDEST' || (preview.allocations.length === selected.length && selected.every(part =>
+      preview.allocations.some(a => a.debtEntryId === part.debtEntryId && a.allocatedAmount === part.amount)))))
   useEffect(() => {
-    if (mode !== 'OLDEST' || !oldestValid) {
-      setPreview(null)
+    setResult(null)
+    if (!valid || (mode !== 'OLDEST' && selected.length < 2)) {
       return
     }
     let cancelled = false
     const timer = setTimeout(() => {
-      debtApi.previewAllocation(value).then((p) => !cancelled && setPreview(p)).catch(() => !cancelled && setPreview(null))
+      debtApi.previewAllocation(mode === 'OLDEST' ? value : chosenTotal, mode === 'OLDEST' ? undefined : selected)
+        .then(data => !cancelled && setResult({ key: previewKey, data }))
+        .catch(() => !cancelled && setResult({ key: previewKey, data: null }))
     }, 400)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [mode, value, oldestValid])
+  }, [mode, value, valid, selected, chosenTotal, previewKey, retry])
 
   const submit = async () => {
-    if (!valid || submitting || !hasPermission('MY_PAYMENTS.CREATE')) return
+    if (!valid || !reconciled || inFlight.current || !hasPermission('MY_PAYMENTS.CREATE')) return
+    inFlight.current = true
     setSubmitting(true)
     setError(null)
     try {
@@ -135,6 +154,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           : describeApiError(err, 'Không tạo được thanh toán. Bác vui lòng thử lại.'),
       )
       setSubmitting(false)
+      inFlight.current = false
     }
   }
 
@@ -157,7 +177,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     <Modal
       title="Trả nợ"
       icon="payments"
-      onClose={onClose}
+      onClose={() => { if (!inFlight.current) onClose() }}
       busy={submitting}
       footer={
         <>
@@ -167,7 +187,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           <button
             type="button"
             onClick={submit}
-            disabled={!valid || submitting}
+            disabled={!valid || !reconciled || submitting}
             className="focus-ring min-h-[44px] px-6 rounded-full bg-brand-dark hover:bg-brand-green disabled:opacity-45 disabled:cursor-not-allowed text-white text-[15px] transition-colors inline-flex items-center gap-2"
           >
             <span className={`material-symbols-outlined ${submitting ? "animate-spin" : ""}`} style={{ fontSize: 20 }} aria-hidden="true">
@@ -269,7 +289,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
                           className={`focus-ring w-36 min-h-[44px] rounded-[var(--radius-input)] border bg-white px-3 text-right text-[16px] text-text-primary ${problem ? 'border-status-error' : 'border-brand-dark/25'}`}
                         />
                       </div>
-                      {!problem && <PrepaySaving entry={entry} amount={n} />}
+                      {selected.length === 1 && !problem && <PrepaySaving entry={entry} amount={n} />}
                       {problem && (
                         <p role="alert" className="basis-full text-sm text-status-error">
                           {problem === 'over' ? `Không trả quá ${formatVnd(cap(entry))} cho khoản này.` : 'Nhập số tiền là số nguyên, lớn hơn 0.'}
@@ -287,6 +307,12 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           </div>
         )}
 
+        {preview && preview.allocations.length > 1 && preview.toPrincipal != null && preview.toInterest != null && preview.interestSaved != null && (
+          <p aria-live="polite" className="text-sm">
+            Trừ gốc {formatVnd(preview.toPrincipal)}, trả lãi {formatVnd(preview.toInterest)}.
+            {' '}Lãi dự kiến tiết kiệm {formatVnd(preview.interestSaved)}.
+          </p>
+        )}
         <p className="flex items-start gap-3 text-text-secondary leading-relaxed">
           <span className="material-symbols-outlined text-primary-dark shrink-0" style={{ fontSize: 24 }} aria-hidden="true">
             qr_code_2
@@ -294,6 +320,14 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           Bác sẽ được chuyển sang cổng payOS để quét mã VietQR. Muốn trả tiền mặt, bác đến quầy của đại lý để nhân viên ghi nhận.
         </p>
 
+        {valid && !reconciled && (
+          <div role="status" className="text-sm">
+            {!current ? 'Đang kiểm tra số tiền trả nợ…' : <>
+              Không xác nhận được cách phân bổ tiền. Vui lòng kiểm tra lại trước khi thanh toán.{' '}
+              <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button>
+            </>}
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-status-error">
             {error}

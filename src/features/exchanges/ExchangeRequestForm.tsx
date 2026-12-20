@@ -13,7 +13,7 @@ type Replacement = { storeProductId: string; productPackagingId: string; quantit
 const input = 'border border-slate-300 rounded-lg px-3 py-2 w-full bg-white text-slate-900'
 /** FNV-1a of the request: tells a changed request from a retried one without keeping bank details in sessionStorage. */
 const fingerprint = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) + ':' + text.length }
-export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddress = null, orderItems = [] }: { orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; storeProductId?: string | null; packagingName?: string | null }[] }) {
+export default function ExchangeRequestForm({ creditOrder = false, orderId, onCreated, deliveryAddress = null, orderItems = [] }: { creditOrder?: boolean; orderId: string; onCreated: (exchange: Exchange) => void; deliveryAddress?: DeliveryAddressResponse | null; orderItems?: { id: string; storeProductId?: string | null; packagingName?: string | null }[] }) {
  const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'
  const [source, setSource] = useState<Exchangeable | null>(null)
  const [quantities, setQuantities] = useState<Record<string, number>>({})
@@ -181,16 +181,16 @@ export default function ExchangeRequestForm({ orderId, onCreated, deliveryAddres
      <PickupAddressPicker addresses={addresses} addressId={addressId} onAddressId={setAddressId} address={address} setAddress={setAddress} loading={addressesLoading} error={addressError}
       title="Địa chỉ lấy hàng đổi và giao hàng mới" nameLabel="Người giao và nhận hàng" hint="Sau khi duyệt, cửa hàng phân công nhân viên đến lấy hàng cần đổi; hàng mới được giao tới địa chỉ này." />
      <fieldset className="space-y-2"><legend className="font-medium">Nếu cửa hàng phải hoàn tiền chênh lệch</legend>
-      <label className="flex items-start gap-2 text-sm"><input type="radio" name="exchange-refund" className="mt-1" checked={refundMethod === 'CASH_ON_DELIVERY'} onChange={() => { setRefundMethod('CASH_ON_DELIVERY'); setError('') }} /><span>Tiền mặt: nhân viên giao hàng mang tiền đến khi giao hàng mới, Bác ký nhận</span></label>
+      <label className="flex items-start gap-2 text-sm"><input type="radio" name="exchange-refund" className="mt-1" checked={refundMethod === 'CASH_ON_DELIVERY'} onChange={() => { setRefundMethod('CASH_ON_DELIVERY'); setError('') }} /><span>{creditOrder ? 'Trừ vào gốc còn nợ của đơn. Nếu số gốc không đủ, chọn chuyển khoản để nhận phần dư.' : 'Tiền mặt: nhân viên giao hàng mang tiền đến khi giao hàng mới, Bác ký nhận'}</span></label>
       <label className="flex items-start gap-2 text-sm"><input type="radio" name="exchange-refund" className="mt-1" checked={refundMethod === 'BANK_TRANSFER'} onChange={() => { setRefundMethod('BANK_TRANSFER'); setError('') }} /><span>Chuyển khoản: cửa hàng chuyển vào tài khoản của Bác và gửi ảnh chuyển khoản</span></label>
       {refundMethod === 'BANK_TRANSFER' && <div className="grid gap-3 sm:grid-cols-3">{([
        ['bankName', 'Ngân hàng', 100], ['accountNumber', 'Số tài khoản', 30], ['accountHolder', 'Chủ tài khoản', 150],
       ] as const).map(([key, label, maxLength]) => <label key={key} className="block space-y-1 text-sm"><span>{label} *</span><input className={input} maxLength={maxLength} inputMode={key === 'accountNumber' ? 'numeric' : undefined} autoComplete="off" value={bank[key]} onChange={e => { setBank(prev => ({ ...prev, [key]: e.target.value })); setError('') }} /></label>)}</div>}
-      <p className="text-xs text-slate-600">Hàng mới đắt hơn thì Bác thanh toán phần chênh lệch qua payOS sau khi cửa hàng kiểm tra hàng. Thông tin ngân hàng chỉ dùng để hoàn tiền cho lần đổi này.</p>
+      <p className="text-xs text-slate-600">{creditOrder ? 'Nếu hàng mới đắt hơn, phần chênh lệch sẽ cộng vào công nợ khi đổi thành công.' : 'Nếu hàng mới đắt hơn, Bác thanh toán chênh lệch qua payOS sau khi cửa hàng duyệt và trước khi giao.'} Thông tin ngân hàng chỉ dùng để hoàn tiền cho lần đổi này.</p>
      </fieldset>
     </>}
    </fieldset>
-   <p className="text-sm text-slate-600">Giá hàng thay thế được cửa hàng xác định khi gửi yêu cầu. Tiền chênh lệch được chốt sau khi kiểm tra hàng và đối trừ công nợ.</p>
+   <p className="text-sm text-slate-600">Giá hàng thay thế được cửa hàng xác định khi gửi yêu cầu. {atHome ? 'Cửa hàng kiểm tra hàng cũ qua video và đổi hàng trong một chuyến.' : 'Cửa hàng chốt chênh lệch sau khi kiểm tra hàng.'}</p>
    <button type="button" className="bg-emerald-800 text-white rounded-lg px-5 py-3 disabled:opacity-50" disabled={busy || adding || !reason.trim() || !replacements.length || (atHome && addressesLoading)} onClick={submit}>{busy ? 'Đang gửi...' : 'Gửi yêu cầu đổi hàng'}</button>
   </>}
  </div>

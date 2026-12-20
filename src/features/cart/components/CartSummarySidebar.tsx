@@ -66,7 +66,7 @@ export default function CartSummarySidebar({
             <span>Hỗ trợ Sổ nợ AgriCredit</span>
           </div>
           <p className="text-[11px] text-brand-dark/55 leading-relaxed pl-6.5">
-            Mua chịu được miễn lãi tháng đầu. Bác chọn trả cuối tháng, trả góp hoặc trả cuối vụ khi đặt đơn.
+            Bác chọn trả cuối tháng, trả góp hoặc trả cuối vụ. Hãy xem lịch trả và tiền lãi từng kỳ trước khi đặt đơn.
           </p>
           <div className="flex items-center gap-2 pt-1 border-t border-brand-dark/10 text-[11px] text-brand-dark/45">
             <span className="material-symbols-outlined text-[15px] text-brand-green">verified</span>

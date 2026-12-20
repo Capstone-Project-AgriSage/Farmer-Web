@@ -286,5 +286,19 @@ try {
     pass('cheaper with cash: delivering label, cash the driver brings, no pay button')
     assert.deepEqual(f.state.errors, []); await f.context.close()
   }
+  {
+    const credit = exchange(3, { status: 'COMPLETED', method: 'AT_HOME', difference: 40000,
+      settlement: { oneTrip: true, originalSettlement: 'CREDIT', transferDue: 0, cashAtDoor: 0 },
+      replacement: { orderId: replacementOrder, orderNumber: 'DH-03', orderStatus: 'COMPLETED', fulfillmentType: 'DELIVERY', remainingToPay: 0 } },
+    { refunds: [{ id: id(91), refundMethod: 'EXCHANGE_CREDIT', amount: 600000, status: 'COMPLETED' }] })
+    const f = await fixture({ records: [credit] })
+    await f.panel.getByRole('button', { name: /TH-3/ }).click()
+    await f.panel.getByText(/Đã cộng vào công nợ: 40[.]000/).waitFor()
+    assert.equal(await f.panel.getByText(/Đã hoàn 600|Bác thanh toán thêm|Nhận tiền hoàn chênh lệch/).count(), 0)
+    assert.equal(await f.panel.getByRole('button', { name: 'Thanh toán chênh lệch', exact: true }).count(), 0)
+    assert.deepEqual(f.state.errors, [])
+    pass('credit difference increases debt once and exchange credit is not a cash refund')
+    await f.context.close()
+  }
   console.log(`Passed ${checks} exchange browser checks.`)
 } finally { await browser.close() }

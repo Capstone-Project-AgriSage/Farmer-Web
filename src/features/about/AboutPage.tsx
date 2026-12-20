@@ -37,7 +37,7 @@ const values = [
   {
     icon: 'credit_score',
     title: 'Đồng hành tài chính',
-    desc: 'Sổ nợ AgriCredit miễn lãi tháng đầu, trả cuối tháng, trả góp hoặc trả cuối vụ, giảm áp lực vốn đầu năm.',
+    desc: 'Sổ nợ AgriCredit giúp bác xem lịch trả và tiền lãi khi chọn trả cuối tháng, trả góp hoặc trả cuối vụ.',
   },
   {
     icon: 'local_shipping',

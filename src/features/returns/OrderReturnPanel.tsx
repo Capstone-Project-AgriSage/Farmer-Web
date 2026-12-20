@@ -1,5 +1,5 @@
 import { formatCurrency as money } from '../../data/format'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { returnsApi, returnStatus, returnReasons, type ReturnReason, type ReturnSummary, type SalesReturn, type PickupAddress, type CreateReturn } from '../../api/returnsApi'
 import { catalogApi } from '../../api/catalogApi'
@@ -24,6 +24,9 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
   const [list, setList] = useState<ReturnSummary[]>([])
   const [page, setPage] = useState(1), [pages, setPages] = useState(1), [revision, setRevision] = useState(0)
   const [creating, setCreating] = useState(false), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true)
+  const pendingProof = useRef<{ file: File; url: string } | null>(null)
+  const attempt = useRef<{ payload: string; key: string } | null>(null)
+  const submitting = useRef(false)
   const [photo, setPhoto] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   useEffect(() => {
@@ -84,7 +87,7 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
     } catch (e) { setError(message(e, 'Không tải được yêu cầu.')) } finally { setBusy(false) }
   }
   const submit = async () => {
-    if (busy || !source) return
+    if (busy || submitting.current || !source) return
     if (source.returnBlockedReason) { setError(source.returnBlockedReason); return }
     // Store policy: whole selling units per item, spread over the item's lots in order (a bag may come from two lots).
     const items: CreateReturn['items'] = []
@@ -105,11 +108,18 @@ export default function OrderReturnPanel({ orderId, orderItems, deliveryAddress,
     if (addressProblem) { setError(addressProblem); return }
     setBusy(true); setError('')
     try {
-      const evidence = await returnsApi.uploadEvidence(photo)
-      const result = await returnsApi.create({ orderId, evidenceImageUrl: evidence.url, reasonSummary: reason.trim() || [...new Set(items.map(i => returnReasons[i.reasonCode as ReturnReason]))].join('; '), items, collectionMethod: method,
-        ...(method === 'STAFF_PICKUP' ? addressId ? { pickupAddressId: addressId } : { pickupAddress: address } : {}) })
+      submitting.current = true
+      const evidence = pendingProof.current?.file === photo ? pendingProof.current : await returnsApi.uploadEvidence(photo)
+      pendingProof.current = { file: photo, url: evidence.url }
+      const body: CreateReturn = { orderId, evidenceImageUrl: evidence.url, reasonSummary: reason.trim() || [...new Set(items.map(i => returnReasons[i.reasonCode as ReturnReason]))].join('; '), items, collectionMethod: method,
+        ...(method === 'STAFF_PICKUP' ? addressId ? { pickupAddressId: addressId } : { pickupAddress: address } : {}) }
+      const payload = JSON.stringify(body)
+      if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() }
+      const result = await returnsApi.create({ ...body, operationKey: attempt.current.key })
+      attempt.current = null
+      pendingProof.current = null
       setCreating(false); setSelected(result); setPhoto(null); setReason(''); setReasons({}); setQuantities({}); setPage(1); refresh()
-    } catch (e) { setError(policyError(e, 'Không gửi được yêu cầu trả hàng.', 'trả')) } finally { setBusy(false) }
+    } catch (e) { setError(policyError(e, 'Không gửi được yêu cầu trả hàng.', 'trả')) } finally { submitting.current = false; setBusy(false) }
   }
   if (!canRead && !canCreate) return null
   const packOf = (itemId: string) => orderItems.find(i => i.id === itemId)?.packagingName || 'đơn vị bán'

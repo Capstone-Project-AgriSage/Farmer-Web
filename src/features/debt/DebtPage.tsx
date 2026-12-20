@@ -258,7 +258,7 @@ export default function DebtPage() {
                   <p className="mt-1 text-[15px] md:text-base text-text-primary leading-relaxed">
                     {overdueAmount > 0 ? (
                       <>
-                        Số tiền đã qua hạn <strong className="font-medium">{formatVnd(overdueAmount)}</strong>. Bác trả sớm để đỡ lãi trả trễ, trả một phần cũng được. Trả xong phần này bác mới mua chịu tiếp được. Cần thêm thời gian, bác liên hệ {activeStore.name}.
+                        Số tiền đã qua hạn <strong className="font-medium">{formatVnd(overdueAmount)}</strong>. Bác trả sớm để đỡ lãi trả trễ, trả một phần cũng được. Khi trễ quá số ngày cửa hàng quy định, hạn mức mua chịu có thể bị tạm chặn. Cần thêm thời gian hoặc xét ngoại lệ cho từng đơn, bác liên hệ {activeStore.name}.
                       </>
                     ) : (
                       <>

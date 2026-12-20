@@ -20,7 +20,10 @@ const TITLE: Record<CreditPlanType, string> = {
 const interestText = (option: CreditPlanOption) => (option.totalInterest > 0 ? `lãi ${formatVnd(option.totalInterest)}` : 'không lãi')
 
 /** How a credit order is paid: three plans, the dates and money of the chosen one, and the farmer's consent to the terms. */
-export default function CreditPlanPicker({ quote, value, onChange }: CreditPlanPickerProps) {
+export default function CreditPlanPicker({ quote, value: selection, onChange }: CreditPlanPickerProps) {
+  const value: CreditPlanChoice | null = selection?.termsKey === quote.termsKey ? selection
+    : quote.plans.some((o) => o.available && o.plan === 'SEASON_END')
+      ? { plan: 'SEASON_END', termsAccepted: false, termsKey: quote.termsKey } : null
   const open = (plan: CreditPlanType) => quote.plans.filter((option) => option.plan === plan && option.available)
   const chosen = value && quote.plans.find((o) => o.available && o.plan === value.plan && o.installments === (value.installments ?? 1))
 
@@ -36,7 +39,7 @@ export default function CreditPlanPicker({ quote, value, onChange }: CreditPlanP
   const summary = (plan: CreditPlanType) => {
     const options = open(plan)
     if (!options.length) {
-      return plan === 'SEASON_END' ? 'Hiện chưa có vụ nào đang nhận đơn.' : `Đơn từ ${formatVnd(quote.minInstallmentPrincipal * 2)} mới trả góp được.`
+      return plan === 'SEASON_END' ? 'Hiện chưa có vụ nào đang nhận đơn.' : `Đơn từ ${formatVnd(quote.minInstallmentPrincipal * Math.min(...quote.plans.filter(o => o.plan === 'INSTALLMENTS').map(o => o.installments)))} mới trả góp được.`
     }
     if (plan === 'INSTALLMENTS') return `Chia ${options.map((o) => o.installments).join(', ')} kỳ, mỗi tháng trả một kỳ.`
     const [option] = options
@@ -106,11 +109,11 @@ export default function CreditPlanPicker({ quote, value, onChange }: CreditPlanP
             <h3 className="text-[15px] font-medium">Điều khoản mua chịu</h3>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-text-secondary">
               {chosen.plan === 'END_OF_MONTH' ? (
-                <li>Trả đúng hạn thì không mất lãi. Nhận hàng từ ngày 21 thì hạn trả là cuối tháng sau.</li>
+                <li>Trả đúng hạn thì không mất lãi. Nhận hàng sau ngày {quote.cutoffDay ?? 20} thì hạn trả là cuối tháng sau.</li>
               ) : (
                 <>
                   <li>
-                    {quote.interestFreeMonths === 1 ? 'Tháng đầu' : `${quote.interestFreeMonths} tháng đầu`} không tính lãi. Các tháng sau lãi {formatRate(quote.monthlyInterestRate)} một tháng trên tiền hàng còn nợ
+                    {quote.interestFreeMonths === 0 ? 'Tính lãi từ tháng đầu với mức' : `Miễn lãi ${quote.interestFreeMonths} tháng đầu, sau đó lãi`} {formatRate(quote.monthlyInterestRate)} một tháng trên tiền hàng còn nợ
                     {chosen.plan === 'INSTALLMENTS' ? ', cộng lại rồi chia đều cho các tháng tính lãi.' : '.'}
                   </li>
                   <li>Lãi tính theo tháng: tháng nào đã bắt đầu thì tính trọn tháng đó.</li>

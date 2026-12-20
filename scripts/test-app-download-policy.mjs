@@ -149,7 +149,10 @@ const noSideScroll = async (page, what) => {
     assert.deepEqual(await toc.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))), ['#bao-mat', '#dieu-khoan', '#quyen-ung-dung'])
     await page.getByText('Cập nhật ngày 03/12/2026.', { exact: false }).waitFor()
     await page.getByText('Google (Gemini) hoặc Anthropic (Claude)').waitFor()
-    await page.getByText('AgriSage không tự tính lãi, phí hay tiền phạt.', { exact: false }).waitFor()
+    await page.getByText('số tháng miễn lãi tùy hạng tín dụng và có thể bằng 0', { exact: false }).waitFor()
+    await page.getByText('lãi trả trễ tính theo số ngày trên gốc quá hạn', { exact: false }).waitFor()
+    assert.equal(await page.getByText('AgriSage không tự tính lãi, phí hay tiền phạt.', { exact: false }).count(), 0,
+      'Policy must not deny the agreed regular/overdue interest rules')
     await toc.getByRole('link', { name: 'Quyền ứng dụng xin' }).click()
     await page.waitForFunction(() => {
       const box = document.getElementById('quyen-ung-dung')?.getBoundingClientRect()

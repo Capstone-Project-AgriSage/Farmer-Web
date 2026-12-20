@@ -9,7 +9,7 @@ import { STORE } from '../../../config/store'
 // dealer before launch, or remove them.
 const commitments = [
   { title: '100% chính hãng', note: 'Tem VAT, mã QR truy xuất' },
-  { title: 'Mua chịu linh hoạt', note: 'Miễn lãi tháng đầu' },
+  { title: 'Mua chịu linh hoạt', note: 'Xem trước lịch trả và lãi' },
   { title: 'Giao tận ruộng', note: 'Trong 2 giờ quanh cửa hàng' },
   { title: 'Kỹ sư nông học', note: `Tư vấn phác đồ phun thuốc, ${STORE.hours}` },
 ]

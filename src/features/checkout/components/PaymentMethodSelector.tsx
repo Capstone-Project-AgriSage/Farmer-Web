@@ -189,7 +189,7 @@ export default function PaymentMethodSelector({
                     </div>
                     {overdue > 0 && (
                       <p role="status" className="text-[13px] text-rose-700 mt-1.5 leading-relaxed">
-                        Bác đang có {formatVnd(overdue)} nợ quá hạn{quote?.overdueCreditBlockDays ? ` hơn ${quote.overdueCreditBlockDays} ngày` : ''}. Bác trả xong phần này thì mua chịu tiếp được, hoặc gọi cửa hàng để được xem xét.{' '}
+                        Bác đang có {formatVnd(overdue)} nợ quá hạn.{quote?.overdueCreditBlockDays ? ` Có khoản trễ hơn ${quote.overdueCreditBlockDays} ngày.` : ''} Bác trả khoản vượt ngưỡng hoặc gọi cửa hàng để được xem xét.{' '}
                         <Link to="/debt" className="underline underline-offset-4">Xem Sổ nợ</Link>
                       </p>
                     )}

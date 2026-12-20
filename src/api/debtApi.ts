@@ -26,6 +26,18 @@ export const debtApi = {
 
   getEntry: (id: string) => api<DebtEntryDetail>(`/api/me/debt-entries/${id}`),
 
+  getOpenEntries: async (): Promise<DebtEntryListItem[]> => {
+    const entries = new Map<string, DebtEntryListItem>()
+    for (let page = 1; ; page++) {
+      const result = await debtApi.getEntries({ pageSize: 100, page })
+      for (const entry of result.items) {
+        if (entry.outstandingAmount > 0 && entry.status !== 'PAID' && entry.status !== 'CANCELLED') entries.set(entry.id, entry)
+      }
+      if (page >= result.totalPages) return [...entries.values()]
+      if (result.items.length === 0) throw new Error('Không tải đủ danh sách khoản nợ. Vui lòng thử lại.')
+    }
+  },
+
   // The store reviews it and either keeps the amount, adjusts it, or cancels the entry; payments are not blocked meanwhile.
   dispute: (id: string, reason: string) => api<DebtEntryDetail>(`/api/me/debt-entries/${id}/dispute`, {
     method: 'POST',
@@ -42,7 +54,14 @@ export const debtApi = {
   getExtensionRequests: () => api<DebtExtensionRequest[]>('/api/me/debt/extension-requests'),
 
   // Which entries an online repayment of `amount` would settle, oldest due date first.
-  previewAllocation: (amount: number) => api<AllocationPreview>(`/api/me/debt/allocation-preview?amount=${amount}`),
+  previewAllocation: (amount: number, allocations?: { debtEntryId: string; amount: number }[]) => {
+    const params = new URLSearchParams({ amount: String(amount) })
+    for (const part of allocations ?? []) {
+      params.append('entryIds', part.debtEntryId)
+      params.append('parts', String(part.amount))
+    }
+    return api<AllocationPreview>(`/api/me/debt/allocation-preview?${params}`)
+  },
 
   // Paying part of one entry early: how much goes to interest and principal, and the interest saved by the due dates.
   prepayPreview: (id: string, amount: number) => api<DebtPrepayPreview>(`/api/me/debt-entries/${id}/prepay-preview?amount=${amount}`)

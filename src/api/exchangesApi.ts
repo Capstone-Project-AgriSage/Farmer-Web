@@ -17,9 +17,11 @@ export interface ReturnSource { deliveryItemLotAllocationId: string | null; orig
 /** Returns and exchanges lock each other; after a completed exchange `replacementOrder*` name the order that carries on. */
 export interface Exchangeable { exchangeBlockedReason?: string | null; returnBlockedReason?: string | null; returnWindowDays?: number; replacementOrderId?: string | null; replacementOrderNumber?: string | null; orderNumber: string; items: { orderItemId: string; storeProductId?: string | null; productName: string; returnableBaseQuantity: number; alreadyReturnedBaseQuantity: number; fulfilledBaseQuantity: number; unitPrice: number; conversionToBase: number; returnDeadline?: string | null; sources: ReturnSource[] }[] }
 export interface ExchangeReturnLine { id: string; orderItemId: string; returnedBaseQuantity: number; returnValue: number; conditionStatus: string; inspectionNote: string | null; inventoryDisposition: string }
-export interface ExchangeListItem { id: string; orderId: string; orderNumber: string; returnNumber: string; customerName: string; status: ExchangeStatus; replacementAmount: number; difference: number | null; createdAt: string }
+export interface ExchangeListItem { counterOutstanding?: number | null; id: string; orderId: string; orderNumber: string; returnNumber: string; customerName: string; status: ExchangeStatus; replacementAmount: number; difference: number | null; createdAt: string }
 export interface ReplacementLine { id: string; storeProductId: string; productPackagingId: string; productName: string; packagingName: string; quantity: number; baseQuantity: number; unitPrice: number; lineTotal: number }
-export interface Exchange { id: string; orderId: string; orderNumber: string; status: ExchangeStatus; reason: string; replacementAmount: number; difference: number | null; replacementOrderId: string | null; replacementOrderNumber: string | null; settlementReference: string | null; createdAt: string; completedAt: string | null; replacements: ReplacementLine[]; originalItems: { orderItemId: string; productName: string; packagingName: string }[]; history: { action: string; occurredAt: string; reason: string | null }[]; return: { evidenceImageUrl?: string | null; id: string; returnNumber: string; customerName: string; totalReturnAmount: number; totalDebtAdjustment: number; totalRefundAmount: number; items: ExchangeReturnLine[]; refunds: { id: string; refundNumber: string; amount: number; refundMethod: string; status: string }[]; collection?: ReturnCollection | null }
+export interface Exchange {
+ settlement?: { oneTrip: boolean; originalSettlement: string | null; transferDue: number; cashAtDoor: number } | null
+ counterOutstanding?: number | null; deferredCounterSettlement?: boolean; id: string; orderId: string; orderNumber: string; status: ExchangeStatus; reason: string; replacementAmount: number; difference: number | null; replacementOrderId: string | null; replacementOrderNumber: string | null; settlementReference: string | null; createdAt: string; completedAt: string | null; replacements: ReplacementLine[]; originalItems: { orderItemId: string; productName: string; packagingName: string }[]; history: { action: string; occurredAt: string; reason: string | null }[]; return: { evidenceImageUrl?: string | null; id: string; returnNumber: string; customerName: string; totalReturnAmount: number; totalDebtAdjustment: number; totalRefundAmount: number; items: ExchangeReturnLine[]; refunds: { id: string; refundNumber: string; amount: number; refundMethod: string; status: string }[]; collection?: ReturnCollection | null }
  /** Older API answers have none of these: an in-store exchange. */
  method?: ExchangeMethod; refundMethod?: ExchangeRefundMethod | null; refundBank?: ExchangeRefundBank | null; replacement?: ExchangeReplacementOrder | null }
 export interface ExchangeRequest { orderId: string; requestKey: string; reason: string; evidenceImageUrl: string; items: { orderItemId: string; returnedBaseQuantity: number; reasonCode: string; deliveryItemLotAllocationId?: string | null; originalStockMovementItemId?: string | null }[]; replacements: { storeProductId: string; productPackagingId: string; quantity: number }[]
@@ -28,6 +30,13 @@ export interface ExchangePage { items: ExchangeListItem[]; totalCount: number; t
 /** The status in words; a settled at-home exchange tells whether it waits for the difference or for the delivery. */
 export function exchangeProgress(e: Exchange): string {
  const order = e.replacement
+ if (e.settlement?.oneTrip) {
+  if (e.status === 'APPROVED' && order) {
+   if (e.settlement.originalSettlement !== 'CREDIT' && order.remainingToPay > 0) return 'Chờ thanh toán chênh lệch'
+   return 'Chờ giao hàng mới và nhận lại hàng cũ'
+  }
+  return exchangeStatus[e.status]
+ }
  if (e.status === 'COMPLETED' && e.method === 'AT_HOME' && order) {
   if (order.remainingToPay > 0) return 'Chờ thanh toán chênh lệch'
   if (order.orderStatus !== 'COMPLETED') return 'Đang giao hàng mới'

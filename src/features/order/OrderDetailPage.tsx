@@ -412,7 +412,7 @@ export default function OrderDetailPage() {
           </aside>
         </div>
         <OrderReturnPanel key={`return:${order.id}`} refreshKey={returnRevision} orderId={order.id} orderItems={order.items} deliveryAddress={order.deliveryAddress} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
-        <OrderExchangePanel key={order.id} refreshKey={returnRevision} orderId={order.id} deliveryAddress={order.deliveryAddress} orderItems={order.items} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
+        <OrderExchangePanel creditOrder={order.settlementType === 'CREDIT'} key={order.id} refreshKey={returnRevision} orderId={order.id} deliveryAddress={order.deliveryAddress} orderItems={order.items} completed={order.status === 'COMPLETED'} onChanged={() => setReturnRevision(v => v + 1)} />
       </div>
     </div>
   )

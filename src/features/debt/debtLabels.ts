@@ -47,6 +47,8 @@ export const ACTION_LABEL: Record<string, string> = {
   ADJUST: 'Đại lý điều chỉnh số nợ',
   CANCEL: 'Đại lý hủy khoản nợ',
   CHANGE_DUE_DATE: 'Đại lý đổi hạn trả',
+  WAIVE_INTEREST: 'Miễn giảm lãi',
+  RESCHEDULE: 'Giãn lịch trả góp',
   ROLLOVER: 'Đại lý gia hạn hạn trả',
 }
 

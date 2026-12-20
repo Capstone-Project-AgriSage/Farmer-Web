@@ -1,0 +1,21 @@
+{
+  "kind": "web",
+  "areas": {
+    "credit": "credit|debt|crop.?season|paylater",
+    "orders": "order|checkout|cart|counter|delivery|deliveries|payment|payos|fulfill",
+    "returns": "return|refund|exchange|replacement",
+    "inventory": "inventory|stock|receipt|receiv|purchase|supplier|replenish|packaging|lot",
+    "catalog": "product|catalog|pricing|price|categor|unit",
+    "auth": "auth|login|register|otp|password|permission|session|identity|profile|address",
+    "reports": "report|financial|dashboard|invoice|summary",
+    "advisory": "advisory|diagnosis|disease|ai.doctor|ai.scan|crop",
+    "notifications": "notification|realtime|message|alert"
+  },
+  "sharedPattern": "(^|/)(core|common|shared|helpers|utils|components/ui|data|router)(/|\\.)|money|format|app\\.(dart|tsx)|config|\\.csproj$|\\.props$|lock$|lock\\.json$|package\\.json$|pubspec|vite|tsconfig|theme|styles|\\.css$",
+  "smoke": ["scripts/test-currency.mjs", "scripts/test-realtime.mjs"],
+  "dependencies": {
+    "credit": ["scripts/test-debt-repayment.mjs", "scripts/test-money-input.mjs", "scripts/test-cart-stock.mjs"],
+    "returns": ["scripts/test-delivery-tracking.mjs"]
+  },
+  "external": "Actual provider payment/SMS/Storage/AI and coordinated cross-client UI journeys require separate approved Local fixtures; contract scripts do not prove provider acceptance."
+}

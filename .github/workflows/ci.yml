@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: farmer-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      UI_BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test testing/ci.test.mjs
+      - run: npm run lint
+      # build already runs tsc -b before Vite; do not type-check twice.
+      - run: npm run build
+      - name: Select affected contracts
+        run: node testing/ci.mjs
+      - name: Ensure a browser for intercepted Local UI contracts
+        run: command -v google-chrome || npx playwright install --with-deps chrome
+      - name: Smoke then Targeted Regression
+        run: node testing/ci.mjs --run

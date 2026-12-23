@@ -14,13 +14,13 @@ const PROFILE_STATUS: Record<string, string> = {
 }
 
 // The numbers are the server's: outstanding = the debt account balance, reserved = credit held for credit orders that are not
-// delivered yet, available = limit - outstanding - reserved (FLOW_3 §4).
+// delivered yet, available = limit - outstanding principal - reserved (FLOW_3 §4).
 export default function DebtSummaryCard({ storeName, credit, account }: DebtSummaryCardProps) {
   const limit = credit?.creditLimit ?? 0
   const outstanding = credit?.outstandingReceivable ?? account?.currentBalance ?? 0
   const reserved = credit?.reservedCredit ?? 0
   const available = credit?.availableCredit ?? 0
-  const usedPercent = limit > 0 ? Math.min(100, Math.round(((outstanding + reserved) / limit) * 100)) : 0
+  const usedPercent = limit > 0 ? Math.min(100, Math.round((Math.max(0, limit - available) / limit) * 100)) : 0
   const profileProblem = credit?.status ? PROFILE_STATUS[credit.status.toUpperCase()] : undefined
   const nearLimit = usedPercent >= 80
 

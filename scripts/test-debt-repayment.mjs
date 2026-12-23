@@ -16,8 +16,9 @@ try {
     if (path.includes('/realtime/')) return route.abort()
     const json = (body, status = 200) => route.fulfill({ status, json: body })
     if (req.method() !== 'GET') { writes++; return json({ title: 'Unexpected write' }, 500) }
-    if (path === '/api/me/permissions') return json({ role: 'FARMER', permissions: ['MY_DEBT.READ', 'MY_PAYMENTS.CREATE'] })
+    if (path === '/api/me/permissions') return json({ role: 'FARMER', permissions: ['MY_DEBT.READ', 'MY_CREDIT.READ', 'MY_PAYMENTS.CREATE'] })
     if (path === '/api/me/notifications/unread-count') return json({ count: 0 })
+    if (path === '/api/me/credit') return json({ status: 'ACTIVE', creditLimit: 20000000, outstandingReceivable: 10100000, reservedCredit: 400000, availableCredit: 9600000 })
     if (path === '/api/me/debt') return json({ currentBalance: 10100000, overdueAmount: 0, dueSoonAmount: 0 })
     if (path === '/api/me/debt-entries') {
       const index = Number(url.searchParams.get('page') || 1), size = Number(url.searchParams.get('pageSize') || 10)
@@ -36,6 +37,8 @@ try {
     return json([])
   })
   await page.goto((process.env.UI_TEST_URL || 'http://127.0.0.1:5189') + '/debt')
+  // 10M principal + 400k held. The additional 100k interest is collectible, outside the limit.
+  await page.getByText('Đã dùng 52% hạn mức').waitFor()
   await page.getByRole('button', { name: 'Trả nợ qua payOS', exact: true }).click()
   const modal = page.getByRole('dialog'), submit = modal.getByRole('button', { name: 'Thanh toán qua payOS', exact: true })
   await modal.getByRole('tab', { name: 'Chọn khoản nợ', exact: true }).click()

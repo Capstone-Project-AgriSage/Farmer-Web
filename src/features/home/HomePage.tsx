@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LazyMotion, domAnimation } from 'framer-motion'
 import { catalogApi } from '../../api/catalogApi'
+import { useAuth } from '../../context/AuthContext'
 import type { Product } from '../../types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { toProductCard } from '../products/catalogMapping'
@@ -19,6 +20,8 @@ import AppDownloadSection from './components/AppDownloadSection'
 import { useScrollToHash } from '../../hooks/useScrollToHash'
 
 export default function HomePage() {
+  // Prices depend on who is signed in (customer-group price list), so read them again after signing in or out.
+  const { isAuthenticated } = useAuth()
   useDocumentTitle()
   // /#tai-ung-dung (footer, policy page) lands on the app download section.
   useScrollToHash()
@@ -39,7 +42,7 @@ export default function HomePage() {
         setFeatured([])
         setCategoryCounts(null)
       })
-  }, [])
+  }, [isAuthenticated])
 
   return (
     <LazyMotion features={domAnimation} strict>

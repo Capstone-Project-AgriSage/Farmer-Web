@@ -35,6 +35,7 @@ export function toProductCard(item: CatalogProductListItem): Product {
     packaging: '',
     image: item.imageUrl || fallbackImage(item.categoryName),
     price: item.fromPrice ?? 0,
+    originalPrice: item.fromListPrice ?? undefined,
     isAvailable: hasPrice,
     priceFrom: true,
     stockLabel: hasPrice ? 'Đang bán' : 'Chưa có giá',

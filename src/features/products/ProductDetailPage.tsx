@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Breadcrumb from '../../components/ui/Breadcrumb'
 import { catalogApi } from '../../api/catalogApi'
+import { useAuth } from '../../context/AuthContext'
 import { ApiError, describeApiError } from '../../api/client'
 import type { CatalogProduct } from '../../api/types'
 import { getProductBySlug } from '../../data/mockProducts'
@@ -15,6 +16,8 @@ import CrossSellSection from './components/CrossSellSection'
 import { isCatalogId, sellablePackagings, toProductCard, toProductDetail } from './catalogMapping'
 
 export default function ProductDetailPage() {
+  // Prices depend on who is signed in (customer-group price list), so read them again after signing in or out.
+  const { isAuthenticated } = useAuth()
   const { slug = '' } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { addToCart, showToast } = useCart()
@@ -59,7 +62,7 @@ export default function ProductDetailPage() {
     return () => {
       cancelled = true
     }
-  }, [productId])
+  }, [productId, isAuthenticated])
 
   useDocumentTitle(detail ? detail.name : isLoading ? 'Đang tải sản phẩm...' : 'Không tìm thấy sản phẩm')
 

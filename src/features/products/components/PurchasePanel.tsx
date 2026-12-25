@@ -73,6 +73,11 @@ export default function PurchasePanel({
                 {formatVnd(selected.price ?? 0)}
               </span>
               <span className="text-xs sm:text-sm text-brand-dark/55">/ {packagingLabel(selected)}</span>
+              {selected.listPrice != null && (
+                <span className="basis-full text-xs sm:text-sm text-brand-dark/60">
+                  Giá ưu đãi theo nhóm khách của Bác. Giá niêm yết: <s>{formatVnd(selected.listPrice)}</s>
+                </span>
+              )}
             </div>
           ) : (
             <p className="text-sm text-brand-dark/70">

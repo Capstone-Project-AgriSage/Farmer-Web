@@ -15,6 +15,7 @@ import type { MyDelivery, OrderPaymentSummary, OrderResponse } from '../../api/t
 import OrderPaymentPanel from './components/OrderPaymentPanel'
 import OrderProgress from './components/OrderProgress'
 import CancelOrderDialog from './components/CancelOrderDialog'
+import ReorderPanel from './components/ReorderPanel'
 
 // Leaflet is loaded only for a delivery that is on its way (F2.8).
 const DriverTrackingCard = lazy(() => import('./components/DriverTrackingCard'))
@@ -196,6 +197,10 @@ export default function OrderDetailPage() {
             </button></PermissionAction>
           )}
         </div>
+
+        {['COMPLETED', 'CANCELLED', 'PARTIALLY_CANCELLED'].includes(order.status) && (
+          <PermissionAction codes={['MY_CART.ADD_ITEM']}><ReorderPanel key={order.id} items={order.items} /></PermissionAction>
+        )}
 
         {/* Progress, or the cancellation card when the whole order was cancelled */}
         <section className="mt-10 border-y border-brand-dark/15 py-8">

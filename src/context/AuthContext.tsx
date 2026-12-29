@@ -20,8 +20,18 @@ export const ACTIVE_STORE: StoreInfo = {
   phone: STORE.phone,
 }
 
+/**
+ * Whether the signed-in farmer still has to confirm the phone (AUTH_NOTIFICATIONS_OPERATIONS.md, 2026-11-30): RootLayout
+ * keeps an `unverified` farmer on /verify-phone. `checking` while GET /api/auth/me is on its way; `unknown` when it failed,
+ * which lets the farmer through (the API does not require a verified phone; this is the farmer web's own rule).
+ */
+export type PhoneCheck = 'none' | 'checking' | 'verified' | 'unverified' | 'unknown'
+
 interface AuthContextValue {
   isAuthenticated: boolean
+  phoneCheck: PhoneCheck
+  /** Reads GET /api/auth/me again, e.g. right after the phone code was confirmed. */
+  refreshMe: () => Promise<void>
   user: FarmerUser
   farmer: FarmerUser
   activeStore: StoreInfo
@@ -39,6 +49,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return Boolean(token && token.includes('.'))
   })
   const [farmer, setFarmer] = useState<FarmerUser>(EMPTY_FARMER)
+  const [phoneCheck, setPhoneCheck] = useState<PhoneCheck>(() =>
+    localStorage.getItem(TOKEN_KEY)?.includes('.') ? 'checking' : 'none',
+  )
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const me = await authApi.getMe()
+      setPhoneCheck(me.phoneNumber && !me.phoneVerified ? 'unverified' : 'verified')
+    } catch {
+      setPhoneCheck((current) => (current === 'none' ? current : 'unknown'))
+    }
+  }, [])
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -53,8 +75,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isAuthenticated) {
       localStorage.removeItem(TOKEN_KEY)
       setFarmer(EMPTY_FARMER)
+      setPhoneCheck('none')
+      return
     }
-  }, [isAuthenticated])
+    // Signed in (login, registration, or a saved session on page load): is the phone confirmed?
+    setPhoneCheck('checking')
+    void refreshMe()
+  }, [isAuthenticated, refreshMe])
 
   const login = async (contact: string, password: string) => {
     const res = await authApi.login({ identifier: contact, password })
@@ -113,6 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         isAuthenticated,
+        phoneCheck,
+        refreshMe,
         user: farmer,
         farmer,
         activeStore: ACTIVE_STORE,

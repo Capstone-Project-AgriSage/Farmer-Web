@@ -20,9 +20,10 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
   const outstanding = credit?.outstandingReceivable ?? account?.currentBalance ?? 0
   const reserved = credit?.reservedCredit ?? 0
   const available = credit?.availableCredit ?? 0
-  const usedPercent = limit > 0 ? Math.min(100, Math.round((Math.max(0, limit - available) / limit) * 100)) : 0
+  const used = Math.max(0, credit?.capacity?.usedCredit ?? (limit - available))
+  const usedPercent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
   const profileProblem = credit?.status ? PROFILE_STATUS[credit.status.toUpperCase()] : undefined
-  const nearLimit = usedPercent >= 80
+  const nearLimit = limit > 0 && used >= limit * 0.9
 
   // The bar fills once, when the page opens.
   const [barShown, setBarShown] = useState(false)
@@ -45,7 +46,7 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
             </span>
             {profileProblem}
           </span>
-        ) : credit && !account?.overdueAmount ? (
+        ) : credit && !credit.capacity?.blockReason && !account?.overdueAmount ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/30 text-[15px] text-white/90">
             <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">
               verified
@@ -57,7 +58,7 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
 
       <div className="mt-8 flex items-end justify-between gap-6 flex-wrap">
         <div>
-          <p className="text-[15px] text-white/75">Đã dùng (còn phải trả)</p>
+          <p className="text-[15px] text-white/75">Tổng còn phải trả</p>
           <p className="mt-1 text-[length:var(--type-display)] leading-none font-light tracking-tight">{formatVnd(outstanding)}</p>
         </div>
         {credit && (
@@ -86,13 +87,14 @@ export default function DebtSummaryCard({ storeName, credit, account }: DebtSumm
 
           <div className="mt-3 flex items-center justify-between text-[15px] text-white/85 flex-wrap gap-x-4 gap-y-1">
             <span>
-              Đã dùng {usedPercent}% hạn mức{nearLimit ? ' · sắp chạm hạn mức' : ''}
+              Đã dùng {usedPercent}% hạn mức{nearLimit ? (used >= limit ? ' · đã hết hạn mức' : ' · sắp chạm hạn mức') : ''}
             </span>
             <span>
               Khả dụng còn lại: <strong className="text-white font-medium">{formatVnd(available)}</strong>
             </span>
           </div>
 
+          {credit.capacity && <p className="mt-3 text-sm">Đã dùng {formatVnd(used)}{credit.capacity.purchasableCredit !== available && <> · Được mua chịu {formatVnd(credit.capacity.purchasableCredit)}</>}{credit.capacity.blockReason && ' · ' + credit.capacity.blockReason}</p>}
           {reserved > 0 && (
             <div className="mt-5 pt-5 border-t border-white/20 flex flex-wrap gap-x-8 gap-y-1 text-[15px] text-white/80">
               <span>Đang giữ cho đơn mua chịu chưa giao: {formatVnd(reserved)}</span>

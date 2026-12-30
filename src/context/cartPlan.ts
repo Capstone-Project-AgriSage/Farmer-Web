@@ -30,3 +30,28 @@ export function undoSteps(before: Cart, now: Cart, added: CartLineKey[]): CartUn
   }
   return steps
 }
+
+// Buying an old order again is not all or nothing: products are discontinued or sold out over time, so the farmer gets what
+// the store still sells and is told, line by line, what is missing.
+
+export interface OrderedLine extends CartLineKey {
+  productName: string
+  packagingName: string
+  quantity: number
+}
+
+export interface ReorderResult {
+  added: number
+  /** One Vietnamese sentence per line the store refused. */
+  refused: string[]
+  /** Why the remaining lines were not tried (no connection, session ended); null when every line was tried. */
+  stopped: string | null
+}
+
+const isVietnamese = (text: string) => /[^\u0000-\u007f]/.test(text)
+
+/** The server names a short line in Vietnamese; its "not for sale" answers are English. */
+export function refusedLineText(line: OrderedLine, error: { errors?: Record<string, string[]> | null }): string {
+  const note = Object.values(error.errors ?? {}).flat().find(isVietnamese)
+  return note ?? `${line.productName} (${line.packagingName}): Cửa hàng hiện không bán quy cách này.`
+}

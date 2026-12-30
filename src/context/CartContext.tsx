@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { cartApi, type AddToCartRequest } from '../api/cartApi'
 import { ApiError, describeApiError } from '../api/client'
 import type { Cart, CartItem } from '../api/types'
-import { undoSteps } from './cartPlan'
+import { refusedLineText, undoSteps, type OrderedLine, type ReorderResult } from './cartPlan'
 import { useAuth } from './AuthContext'
 import { usePermissions } from './PermissionContext'
 
@@ -17,6 +17,8 @@ interface CartContextValue {
   addToCart: (request: AddToCartRequest, productName: string) => Promise<boolean>
   /** Adds every line or none: a refused line puts the lines already added back. Resolves to true when all were added. */
   addPlanToCart: (lines: AddToCartRequest[], productName: string) => Promise<boolean>
+  /** Puts the lines of an old order in the cart. A line the store cannot sell is skipped and named; null when nothing could be tried. */
+  reorder: (lines: OrderedLine[]) => Promise<ReorderResult | null>
   updateQuantity: (itemId: string, quantity: number) => Promise<void>
   removeFromCart: (itemId: string) => Promise<void>
   clearCart: () => Promise<void>
@@ -179,6 +181,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const reorder = async (lines: OrderedLine[]): Promise<ReorderResult | null> => {
+    if (!hasPermission('MY_CART.ADD_ITEM')) {
+      showToast('Bác chưa được cấp quyền thêm sản phẩm vào giỏ hàng.')
+      return null
+    }
+    const token = localStorage.getItem('agrisage.farmer_token')
+    const version = ++requestVersion.current
+    const result: ReorderResult = { added: 0, refused: [], stopped: null }
+    let current: Cart | null = null
+    setIsLoading(true)
+    try {
+      for (const line of lines) {
+        try {
+          current = await cartApi.addItem({ storeProductId: line.storeProductId, productPackagingId: line.productPackagingId, quantity: line.quantity })
+          result.added++
+        } catch (err) {
+          // 422 is about this line only; anything else (network, session, too many requests) stops the rest.
+          if (!(err instanceof ApiError) || err.status !== 422) {
+            result.stopped = cartErrorMessage(err, 'Không kết nối được máy chủ. Bác thử lại sau.')
+            break
+          }
+          result.refused.push(refusedLineText(line, err))
+        }
+      }
+      if (version !== requestVersion.current || token !== localStorage.getItem('agrisage.farmer_token')) return null
+      if (current) setCart(current)
+      return result
+    } finally {
+      if (version === requestVersion.current) setIsLoading(false)
+    }
+  }
+
   const updateQuantity = async (itemId: string, quantity: number) => {
     if (!hasPermission('MY_CART.UPDATE')) return
     const token = localStorage.getItem('agrisage.farmer_token')
@@ -244,6 +278,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         isLoading,
         addToCart,
         addPlanToCart,
+        reorder,
         updateQuantity,
         removeFromCart,
         clearCart,

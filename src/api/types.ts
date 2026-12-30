@@ -639,3 +639,35 @@ export interface MyDiagnosisCaseListItem {
   alternativeDiseaseCode?: string | null;
   alternativeDiseaseName?: string | null;
 }
+
+export interface DebtStatementBalance {
+  principal: number;
+  interest: number;
+  overdueInterest: number;
+  total: number;
+}
+
+export interface DebtStatementLine {
+  date: string;
+  kind: 'PURCHASE' | 'MANUAL_DEBT' | 'INTEREST' | 'OVERDUE_INTEREST' | 'PAYMENT' | 'RETURN' | 'REDUCTION';
+  reference: string | null;
+  detail: string | null;
+  increase: number;
+  decrease: number;
+  balance: number;
+}
+
+/** FLOW_3 §8l: opening + increases - decreases = closing. */
+export interface DebtStatement {
+  fromDate: string;
+  toDate: string;
+  generatedAt: string;
+  store: { name: string; phoneNumber: string | null; address: string | null };
+  customer: { name: string; phoneNumber: string | null; address: string | null };
+  opening: DebtStatementBalance;
+  lines: DebtStatementLine[];
+  totals: { purchases: number; interest: number; overdueInterest: number; payments: number; returns: number; reductions: number };
+  closing: DebtStatementBalance;
+  openEntries: { debtEntryId: string; entryNumber: string; orderNumber: string | null; dueDate: string; overdueDays: number; principal: number; interest: number; overdueInterest: number; total: number }[];
+  overdueAmount: number;
+}

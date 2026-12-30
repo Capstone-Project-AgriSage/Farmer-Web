@@ -169,6 +169,7 @@ export interface PayOsPaymentRequest {
   orderId?: string | null;
   amount?: number | null;
   /** DEBT_REPAYMENT only: the debt entries the farmer chose to pay; the amounts must add up to `amount`. Omitted = oldest due date first. */
+  expectedVersion?: number;
   allocations?: { debtEntryId: string; amount: number }[];
 }
 
@@ -352,6 +353,7 @@ export interface MyDelivery {
 }
 
 export interface MyCreditSummary {
+  capacity?: { usedCredit: number; purchasableCredit: number; blockReason?: string | null }
   status: string | null;
   creditLimit: number;
   availableCredit: number;
@@ -474,6 +476,8 @@ export interface DebtEntryDetail extends DebtEntryListItem {
 }
 
 export interface AllocationPreview {
+  accountVersion?: number;
+  toOverdueInterest?: number;
   toPrincipal?: number
   toInterest?: number
   interestSaved?: number

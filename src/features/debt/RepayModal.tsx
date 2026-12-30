@@ -108,8 +108,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
   const previewKey = JSON.stringify([mode, balance, mode === 'OLDEST' ? value : selected])
   const current = result?.key === previewKey ? result : null
   const preview = current?.data
-  const needsPreview = mode === 'OLDEST' || selected.length > 1
-  const reconciled = !needsPreview || (!!preview &&
+  const reconciled = (!!preview &&
     preview.amount === (mode === 'OLDEST' ? value : chosenTotal) &&
     preview.unallocatedAmount === 0 &&
     preview.allocations.every(a => Number.isSafeInteger(a.allocatedAmount) && a.allocatedAmount > 0 &&
@@ -120,7 +119,7 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
       preview.allocations.some(a => a.debtEntryId === part.debtEntryId && a.allocatedAmount === part.amount)))))
   useEffect(() => {
     setResult(null)
-    if (!valid || (mode !== 'OLDEST' && selected.length < 2)) {
+    if (!valid) {
       return
     }
     let cancelled = false
@@ -143,9 +142,9 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
     try {
       if (mode === 'CHOOSE') {
         const allocations = rows.filter((r) => r.n > 0).map((r) => ({ debtEntryId: r.entry.id, amount: r.n }))
-        await startDebtRepayment(chosenTotal, allocations) // leaves for payOS; this page is gone after the redirect
+        await startDebtRepayment(chosenTotal, allocations, preview?.accountVersion) // leaves for payOS; this page is gone after the redirect
       } else {
-        await startDebtRepayment(value)
+        await startDebtRepayment(value, undefined, preview?.accountVersion)
       }
     } catch (err) {
       setError(
@@ -307,9 +306,9 @@ export default function RepayModal({ balance, onClose }: RepayModalProps) {
           </div>
         )}
 
-        {preview && preview.allocations.length > 1 && preview.toPrincipal != null && preview.toInterest != null && preview.interestSaved != null && (
+        {preview && preview.allocations.length > 0 && preview.toPrincipal != null && preview.toInterest != null && preview.interestSaved != null && (
           <p aria-live="polite" className="text-sm">
-            Trừ gốc {formatVnd(preview.toPrincipal)}, trả lãi {formatVnd(preview.toInterest)}.
+            Trừ gốc {formatVnd(preview.toPrincipal)}, lãi trong kỳ {formatVnd(preview.toInterest - (preview.toOverdueInterest ?? 0))}, lãi quá hạn {formatVnd(preview.toOverdueInterest ?? 0)}.
             {' '}Lãi dự kiến tiết kiệm {formatVnd(preview.interestSaved)}.
           </p>
         )}

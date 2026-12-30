@@ -59,4 +59,14 @@ try {
   assert.equal(await submit.isEnabled(), false, 'An edit immediately invalidates the previous allocation')
   assert.equal(writes, 0)
   console.log('PASS debt 101 is selectable; wrong IDs, server errors and stale previews block repayment without posting money')
+  await page.route('**/api/me/credit', route => route.fulfill({ json: {
+    status: 'ACTIVE', creditLimit: 20000000, outstandingReceivable: 10100000,
+    reservedCredit: 400000, availableCredit: 9600000,
+    capacity: { usedCredit: 10400000, purchasableCredit: 9600000 }
+  } }))
+  await page.reload()
+  await page.getByText('Đã dùng 52% hạn mức').waitFor()
+  assert.equal(await page.getByRole('progressbar', { name: 'Phần hạn mức đã dùng' }).getAttribute('aria-valuenow'), '52')
+  assert.equal(await page.getByText(/sắp chạm hạn mức/).count(), 0)
+  console.log('PASS capacity and legacy responses agree on 52%, including reservations and excluding interest')
 } finally { await browser.close() }

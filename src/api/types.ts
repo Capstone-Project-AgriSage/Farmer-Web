@@ -495,6 +495,8 @@ export interface CatalogProductListItem {
   categoryName: string | null;
   brandName: string | null;
   fromPrice: number | null;
+  /** The store's list price, sent only when the signed-in farmer's group pays less. */
+  fromListPrice?: number | null;
 }
 
 export interface CatalogPackaging {
@@ -506,6 +508,8 @@ export interface CatalogPackaging {
   conversionToBase: number;
   isBaseUnit: boolean;
   price: number | null;
+  /** The store's list price, sent only when the signed-in farmer's group pays less. */
+  listPrice?: number | null;
 }
 
 export interface CatalogProduct {

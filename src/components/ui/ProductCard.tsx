@@ -143,8 +143,13 @@ export default function ProductCard({ product, showcase }: { product: Product; s
           <div>
             {product.originalPrice ? (
               <>
-                <p className="text-[13px] text-text-muted line-through">{formatVnd(product.originalPrice)}</p>
-                <p className="text-xl font-medium text-text-primary">{formatVnd(product.price)}</p>
+                <p className="text-[13px] text-text-secondary">
+                  Giá của Bác <s className="ml-1 text-text-muted"><span className="sr-only">Giá niêm yết </span>{formatVnd(product.originalPrice)}</s>
+                </p>
+                <p className="text-xl font-medium text-text-primary">
+                  {product.priceFrom && <span className="text-[13px] text-text-secondary font-normal mr-1">Từ</span>}
+                  {formatVnd(product.price)}
+                </p>
               </>
             ) : product.wholesalePrice ? (
               <>

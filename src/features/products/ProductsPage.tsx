@@ -7,6 +7,7 @@ import Pagination from '../../components/ui/Pagination'
 import { useMotionPolicy } from '../../motion/useMotionPolicy'
 import AiDiagnosisCallout from '../../components/ui/AiDiagnosisCallout'
 import { catalogApi } from '../../api/catalogApi'
+import { useAuth } from '../../context/AuthContext'
 import { describeApiError } from '../../api/client'
 import type { CatalogCategory } from '../../api/types'
 import type { Product } from '../../types'
@@ -36,6 +37,8 @@ const PAGE_SIZE = 8
 const SEARCH_DEBOUNCE_MS = 350
 
 export default function ProductsPage() {
+  // Prices depend on who is signed in (customer-group price list), so read them again after signing in or out.
+  const { isAuthenticated } = useAuth()
   useDocumentTitle('Sản phẩm vật tư nông nghiệp')
   const [searchParams] = useSearchParams()
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
@@ -90,7 +93,7 @@ export default function ProductsPage() {
     return () => {
       cancelled = true
     }
-  }, [debouncedSearch, categoryId, reloadKey])
+  }, [debouncedSearch, categoryId, reloadKey, isAuthenticated])
 
   const resetFilters = () => {
     setSearch('')

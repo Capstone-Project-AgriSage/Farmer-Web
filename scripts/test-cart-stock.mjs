@@ -110,6 +110,27 @@ try {
     await context.close()
   })
 
+  await check('a farmer sees their group price beside the list price; without a group discount only one price shows', async () => {
+    const id = '01a254e2-2d77-7349-8ac4-738af2d6dc6d', other = '01a254e2-3048-7274-bc7e-f1f9b86f4907'
+    const row = (rowId, name, fromPrice, fromListPrice) => ({ id: rowId, sku: name, name, imageUrl: null, categoryId: 'c1', categoryName: 'Thuốc', brandName: null, fromPrice, fromListPrice })
+    const pack = (packId, packagingName, conversionToBase, price, listPrice) => ({ id: packId, unitName: 'Chai', symbol: null, packagingName, conversionToBase, isBaseUnit: conversionToBase === 1, price, listPrice, availableQuantity: 9 })
+    const product = { id, sku: 'A', name: 'Amitage 200EC', description: null, usageInstructions: null, imageUrl: null, categoryId: 'c1', categoryName: 'Thuốc', brandName: null,
+      packagings: [pack('p1', 'Chai 100 ml', 1, 45000, null), pack('p6', 'Hộp 6 chai', 6, 255000, 262000)], ingredients: [] }
+    const { context, page, errors } = await fixture(cartOf([]), product)
+    await page.route('**/api/catalog/products?**', route => route.fulfill({ json: { items: [row(id, 'Amitage 200EC', 43500, 45000), row(other, 'Javitin 36EC', 35000, null)], page: 1, pageSize: 100, totalCount: 2, totalPages: 1 } }))
+    await page.goto(base + '/products')
+    await page.getByText(/43\.500/).first().waitFor()
+    assert.match(await page.locator('s').allInnerTexts().then(t => t.join('|')), /^[^|]*45\.000[^|]*$/, 'only the discounted product shows a list price')
+    assert.equal(await page.getByText(/35\.000/).count(), 1)
+    await page.goto(base + '/products/' + id)
+    await page.getByText('Giá ưu đãi theo nhóm khách của Bác', { exact: false }).waitFor()
+    assert.match(await page.locator('s').first().innerText(), /262\.000/)
+    await page.getByRole('button', { name: /Chai 100 ml/ }).first().click()
+    assert.equal(await page.getByText('Giá ưu đãi theo nhóm khách của Bác', { exact: false }).count(), 0)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
   await check('failed cart reads show retry instead of an empty cart', async () => {
     const { context, page, errors } = await fixture(cartOf([lineOf('a')]))
     let failed = true

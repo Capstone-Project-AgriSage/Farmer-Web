@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AllocationPreview, DebtAccount, DebtPrepayPreview, DebtExtensionRequest, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DueState, PagedResult } from './types'
+import type { AllocationPreview, DebtAccount, DebtPrepayPreview, DebtExtensionRequest, DebtEntryDetail, DebtEntryListItem, DebtEntryStatus, DebtStatement, DueState, PagedResult } from './types'
 
 export interface MyDebtEntriesQuery {
   status?: DebtEntryStatus
@@ -37,6 +37,10 @@ export const debtApi = {
       if (result.items.length === 0) throw new Error('Không tải đủ danh sách khoản nợ. Vui lòng thử lại.')
     }
   },
+
+  // Opening balance, movements and closing balance of a period (at most 366 days), from the store's ledger.
+  getStatement: (fromDate: string, toDate: string, signal?: AbortSignal) =>
+    api<DebtStatement>(`/api/me/debt/statement?${new URLSearchParams({ fromDate, toDate })}`, { signal }),
 
   // The store reviews it and either keeps the amount, adjusts it, or cancels the entry; payments are not blocked meanwhile.
   dispute: (id: string, reason: string) => api<DebtEntryDetail>(`/api/me/debt-entries/${id}/dispute`, {

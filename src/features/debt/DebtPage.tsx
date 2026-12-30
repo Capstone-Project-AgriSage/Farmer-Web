@@ -19,6 +19,7 @@ import DisputeModal from './DisputeModal'
 import ExtensionModal from './ExtensionModal'
 import RepayModal from './RepayModal'
 import RepaymentHistory from './RepaymentHistory'
+import DebtStatementModal from './DebtStatementModal'
 import { DUE_STATE_FILTERS, ENTRY_FILTERS, formatDate } from './debtLabels'
 
 const PAGE_SIZE = 10
@@ -62,6 +63,7 @@ export default function DebtPage() {
   // The farmer's latest request per debt entry, so each card can say "sent" or "not agreed".
   const [extensions, setExtensions] = useState<Record<string, DebtExtensionRequest>>({})
   const [repayOpen, setRepayOpen] = useState(false)
+  const [statementOpen, setStatementOpen] = useState(false)
   const [notification, setNotification] = useState<string | null>(null)
 
   const showNotification = (message: string) => {
@@ -410,6 +412,18 @@ export default function DebtPage() {
                     Trả nợ qua payOS
                   </button></PermissionAction>
                 )}
+                {account && (
+                  <button
+                    type="button"
+                    onClick={() => setStatementOpen(true)}
+                    className="focus-ring w-full min-h-[48px] rounded-full border border-brand-dark/30 bg-white text-text-primary hover:border-brand-dark text-[15px] transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">
+                      account_balance_wallet
+                    </span>
+                    Đối chiếu công nợ
+                  </button>
+                )}
                 <PermissionAction codes={['MY_PAYMENTS.READ']}><RepaymentHistory payments={repayments} /></PermissionAction>
               </div>
             </div>
@@ -441,6 +455,7 @@ export default function DebtPage() {
         />
       )}
 
+      {statementOpen && <DebtStatementModal onClose={() => setStatementOpen(false)} />}
       {repayOpen && hasPermission('MY_PAYMENTS.CREATE') && <RepayModal balance={balance} onClose={() => setRepayOpen(false)} />}
     </div>
   )

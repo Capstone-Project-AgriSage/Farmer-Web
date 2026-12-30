@@ -1,0 +1,12 @@
+.debt-statement-print { display: none; }
+
+@media print {
+  html:has(.debt-statement-print), body:has(> .debt-statement-print) { height: auto !important; overflow: visible !important; background: white !important; }
+  body:has(> .debt-statement-print) > :not(.debt-statement-print) { display: none !important; }
+  body > .debt-statement-print { display: block !important; max-width: 200mm; margin: 0 auto; padding: 10mm; color: #000; background: #fff; font-size: 12px; line-height: 1.5; }
+  .debt-statement-print table { width: 100%; margin: 8px 0; border-collapse: collapse; text-align: left; }
+  .debt-statement-print th, .debt-statement-print td { padding: 4px 6px; border: 1px solid #94a3b8; }
+  .debt-statement-print .money { text-align: right; white-space: nowrap; }
+  .debt-statement-print tr, .debt-statement-print .signatures { break-inside: avoid; }
+  .debt-statement-print .signatures { display: flex; justify-content: space-around; padding: 16px 0 72px; text-align: center; }
+}
